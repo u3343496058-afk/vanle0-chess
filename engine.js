@@ -60,4 +60,22 @@ function san(s,m,n){
   return t;
 }
 
-if(typeof module!=="undefined")module.exports={initState,legal,apply,san,inCheck,kingOf,sqn,isW};
+/* ---------- draws & end of game ---------- */
+function posKey(s){let k=s.b.map(c=>c||"-").join("")+s.t+s.cas;if(s.ep>=0&&legal(s).some(m=>m.ep))k+=s.ep;return k}
+/* no pawns/rooks/queens and no way to mate: bare kings, one minor piece, or only same-coloured bishops */
+function insufficient(b){const ps=[];for(let i=0;i<64;i++){const p=b[i];if(p&&p.toUpperCase()!="K")ps.push([p.toUpperCase(),i])}
+  if(!ps.length)return true;if(ps.some(x=>"PRQ".includes(x[0])))return false;if(ps.length==1)return true;
+  if(ps.every(x=>x[0]=="B")){const cl=x=>((x[1]>>3)+(x[1]&7))&1;return ps.every(x=>cl(x)==cl(ps[0]))}return false}
+/* can this colour alone never deliver mate? (king only, or king + one minor piece) */
+function lacks(b,col){const w=col=="w",ps=[];for(let i=0;i<64;i++){const p=b[i];if(p&&isW(p)==w&&p.toUpperCase()!="K")ps.push(p.toUpperCase())}
+  return !ps.length||(ps.length==1&&(ps[0]=="N"||ps[0]=="B"))}
+/* n = position after the move; cnt = repetition counters (mutated); hm = half-move clock; by = colour that just moved */
+function gameEnd(n,cnt,hm,by){const lg=legal(n),nm=by=="w"?"White":"Black";
+  const k=posKey(n);cnt[k]=(cnt[k]||0)+1;
+  if(!lg.length)return inCheck(n)?{res:"Checkmate — "+nm+" wins",win:by,mate:"1"}:{res:"Stalemate — draw",win:"",mate:""};
+  if(insufficient(n.b))return{res:"Draw — insufficient material",win:"",mate:""};
+  if(cnt[k]>=3)return{res:"Draw by threefold repetition",win:"",mate:""};
+  if(hm>=100)return{res:"Draw by the 50-move rule",win:"",mate:""};
+  return null}
+
+if(typeof module!=="undefined")module.exports={initState,legal,apply,san,inCheck,kingOf,sqn,isW,pseudo,posKey,insufficient,lacks,gameEnd};

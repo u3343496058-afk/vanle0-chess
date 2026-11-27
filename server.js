@@ -5,14 +5,14 @@ let D={users:{}};try{D=JSON.parse(fs.readFileSync(DB,"utf8"))}catch(e){}
 for(const u of Object.values(D.users))if(typeof u.r!="number")u.r=1200;
 const save=()=>{try{fs.writeFileSync(DB,JSON.stringify(D))}catch(e){console.error(e)}};
 const MIME={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json",".txt":"text/plain"};
-const PUB=new Set(["index.html","engine.js","app.js","favicon.ico","favicon-32.png","icon-maskable-512.png","icon-192.png","icon-512.png","apple-touch-icon.png","manifest.webmanifest","robots.txt"]);
+const PUB=new Set(["index.html","engine.js","app.js","favicon.ico","favicon-32.png","icon-maskable-512.png","icon-192.png","icon-512.png","apple-touch-icon.png","manifest.webmanifest","robots.txt","bot.js"]);
 const srv=http.createServer((q,r)=>{let n="index.html";try{n=decodeURIComponent(q.url.split("?")[0]).slice(1)||n}catch(e){}
   if(!PUB.has(n)){r.writeHead(404);return r.end("Not found")}
   r.writeHead(200,{"Content-Type":MIME[path.extname(n)]||"application/octet-stream","Cache-Control":"no-cache"});fs.createReadStream(path.join(__dirname,n)).pipe(r)});
 const wss=new WebSocketServer({server:srv,maxPayload:200000});
 const hash=(p,s)=>crypto.scryptSync(p,s,32).toString("hex");
 const same=(a,b)=>a.length==b.length&&crypto.timingSafeEqual(Buffer.from(a),Buffer.from(b));
-const clients=new Map(),games=new Map(),chals=new Map(),TM=new Map(),SP=new Map(),RT=new Map();
+const clients=new Map(),games=new Map(),chals=new Map(),TM=new Map(),SP=new Map(),RT=new Map(),PK=new Map(),TS=new Map();
 const send=(ws,o)=>{if(ws.readyState==1)ws.send(JSON.stringify(o))};
 const to=(k,o)=>(clients.get(k)||[]).forEach(w=>send(w,o));
 const pub=u=>({nick:u.nick,k:u.k,photo:u.photo||"",r:u.r,w:u.w,l:u.l,d:u.d});
@@ -30,16 +30,43 @@ const fail=k=>{const f=RT.get(k)||{n:0,t:0};f.n=Date.now()-f.t>600000?1:f.n+1;f.
 const ALPH="ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 function newRec(u){let c="";for(let i=0;i<12;i++){c+=ALPH[crypto.randomInt(ALPH.length)];if(i%4==3&&i<11)c+="-"}u.rh=hash(c.replace(/-/g,""),u.salt);return c}
 function finish(g,res,win,mate){if(g.res)return;clearTimeout(TM.get(g.id));Object.assign(g,{res,win,mate});
-  const a=D.users[g.w],b=D.users[g.b];if(win){(win=="w"?a:b).w++;(win=="w"?b:a).l++}else{a.d++;b.d++}elo(g,win=="w"?1:win=="b"?0:.5);
-  save();pushGame(g);online();sendTop();setTimeout(()=>{games.delete(g.id);SP.delete(g.id)},600000)}
-function arm(g){clearTimeout(TM.get(g.id));const col=JSON.parse(g.s).t,opp=col=="w"?"b":"w";
-  TM.set(g.id,setTimeout(()=>{g[col+"t"]=0;finish(g,nm(col)+" ran out of time — "+nm(opp)+" wins",opp,"")},Math.max(0,g[col+"t"]-(Date.now()-g.ts))+30))}
+  const a=D.users[g.w],b=D.users[g.b];
+  if(g.tid)tourResult(g,win);else{if(win){(win=="w"?a:b).w++;(win=="w"?b:a).l++}else{a.d++;b.d++}elo(g,win=="w"?1:win=="b"?0:.5)}
+  PK.delete(g.id);save();pushGame(g);online();sendTop();setTimeout(()=>{games.delete(g.id);SP.delete(g.id)},600000)}
+function flag(g,col){const o=col=="w"?"b":"w";g[col+"t"]=0;
+  if(E.lacks(JSON.parse(g.s).b,o))finish(g,nm(col)+" ran out of time — draw ("+nm(o)+" cannot mate)","","");else finish(g,nm(col)+" ran out of time — "+nm(o)+" wins",o,"")}
+function arm(g){clearTimeout(TM.get(g.id));const col=JSON.parse(g.s).t;
+  TM.set(g.id,setTimeout(()=>flag(g,col),Math.max(0,g[col+"t"]-(Date.now()-g.ts))+30))}
 function start(c){const cw=c.color=="r"?(Math.random()<.5?"w":"b"):c.color,wk=cw=="w"?c.from:c.to,bk=cw=="w"?c.to:c.from;
   const mt=c.mine*60000,tt=c.theirs*60000;
-  const g={id:crypto.randomBytes(5).toString("hex"),s:JSON.stringify(E.initState()),h:"",w:wk,b:bk,wn:D.users[wk].nick,bn:D.users[bk].nick,wt:wk==c.from?mt:tt,bt:bk==c.from?mt:tt,inc:c.inc*1000,ts:Date.now(),res:"",last:"",mate:"",win:"",dr:"",rd:null};
+  const g={id:crypto.randomBytes(5).toString("hex"),s:JSON.stringify(E.initState()),h:"",w:wk,b:bk,wn:D.users[wk].nick,bn:D.users[bk].nick,wt:wk==c.from?mt:tt,bt:bk==c.from?mt:tt,inc:c.inc*1000,ts:Date.now(),res:"",last:"",mate:"",win:"",dr:"",rd:null,mv:"",hm:0};
+  if(c.tid)g.tid=c.tid;PK.set(g.id,{[E.posKey(E.initState())]:1});
   games.set(g.id,g);[wk,bk].forEach(k=>(clients.get(k)||[]).forEach(unwatch));arm(g);pushGame(g);online()}
+/* ---------- tournaments (round-robin, 1 / 0.5 / 0 points, no rating change) ---------- */
+const tourOf=k=>[...TS.values()].find(t=>t.p.includes(k)&&!t.gone.has(k));
+function snap(t){const table=t.p.map(k=>({k,nick:D.users[k].nick,photo:D.users[k].photo||"",...t.pts[k]}));
+  table.sort((a,b)=>b.p-a.p||b.w-a.w||a.nick.localeCompare(b.nick));
+  return{id:t.id,name:t.name,host:t.host,st:t.st,mins:t.mins,inc:t.inc,rnd:t.rnd,total:t.rounds.length,table,
+    cur:t.cur.map(x=>({wn:D.users[x.w].nick,bn:D.users[x.b].nick,r:x.r,gid:x.gid||""}))}}
+function pushTour(t){t.p.forEach(k=>!t.gone.has(k)&&to(k,{t:"tour",tour:snap(t)}))}
+function pairings(p){const a=p.slice().sort(()=>Math.random()-.5);if(a.length%2)a.push(null);const n=a.length,out=[];
+  for(let r=0;r<n-1;r++){const ps=[];for(let i=0;i<n/2;i++){const x=a[i],y=a[n-1-i];if(x&&y)ps.push((i+r)%2?{w:y,b:x}:{w:x,b:y})}out.push(ps);a.splice(1,0,a.pop())}return out}
+function nextRound(t){if(t.rnd>=t.rounds.length){t.st="done";t.cur=[];return pushTour(t)}
+  t.cur=t.rounds[t.rnd++].map(x=>({...x,r:"",since:Date.now()}));pushTour(t);tourTick()}
+function tourScore(t,x,win){x.r=win=="w"?"1-0":win=="b"?"0-1":win=="x"?"0-0":"½-½";
+  const P=t.pts,add=(k,p,f)=>{P[k].p+=p;P[k].g++;P[k][f]++};
+  if(win=="w"){add(x.w,1,"w");add(x.b,0,"l")}else if(win=="b"){add(x.b,1,"w");add(x.w,0,"l")}
+  else if(win=="x"){add(x.w,0,"l");add(x.b,0,"l")}else{add(x.w,.5,"d");add(x.b,.5,"d")}
+  if(t.cur.every(y=>y.r))nextRound(t);else pushTour(t)}
+function tourResult(g,win){const t=TS.get(g.tid);if(!t)return;const x=t.cur.find(y=>y.gid==g.id);if(x&&!x.r)tourScore(t,x,win)}
+function tourTick(){for(const t of TS.values()){if(t.st!="run")continue;
+  for(const x of t.cur){if(x.r||x.gid)continue;
+    const ok=k=>clients.has(k)&&!gameOf(k)&&!t.gone.has(k);
+    if(ok(x.w)&&ok(x.b)){start({from:x.w,to:x.b,color:"w",mine:t.mins,theirs:t.mins,inc:t.inc,tid:t.id});const g=gameOf(x.w);x.gid=g.id;pushTour(t)}
+    else if(Date.now()-x.since>120000){const a=ok(x.w),b=ok(x.b);tourScore(t,x,a&&!b?"w":b&&!a?"b":"x");break}}}}
+setInterval(tourTick,3000);
 function login(ws,u,token,rec){if(!rec&&!u.rh){rec=newRec(u);save()}ws.k=u.k;if(!clients.has(u.k))clients.set(u.k,new Set());clients.get(u.k).add(ws);
-  send(ws,{t:"auth",token,me:pub(u),rec});sendTop(ws);const g=gameOf(u.k);if(g)send(ws,{t:"game",g,now:Date.now()});online()}
+  send(ws,{t:"auth",token,me:pub(u),rec});sendTop(ws);{const t=tourOf(u.k);if(t)send(ws,{t:"tour",tour:snap(t)})}const g=gameOf(u.k);if(g)send(ws,{t:"game",g,now:Date.now()});online()}
 const err=(ws,m)=>send(ws,{t:"err",m});
 const cl=(v,a,b)=>Math.min(b,Math.max(a,+v||a));
 function handle(ws,m){
@@ -74,9 +101,12 @@ function handle(ws,m){
     case"move":{const g=games.get(m.g);if(!g||g.res)break;const S=JSON.parse(g.s),col=S.t,k=col+"t";if(g[col=="w"?"w":"b"]!=ws.k)break;
       const mv=E.legal(S).find(x=>x.f==m.f&&x.t==m.to&&(x.pr||"")==(m.pr||""));if(!mv)return send(ws,{t:"game",g,now:Date.now()});
       const now=Date.now();g[k]-=now-g.ts;
-      if(g[k]<=0){g[k]=0;const o=col=="w"?"b":"w";return finish(g,nm(col)+" ran out of time — "+nm(o)+" wins",o,"")}
+      if(g[k]<=0)return flag(g,col);
       g[k]+=g.inc;g.ts=now;g.dr="";const n=E.apply(S,mv);g.h+=(g.h?"|":"")+E.san(S,mv,n);g.s=JSON.stringify(n);g.last=mv.f+","+mv.t;
-      if(!E.legal(n).length){if(E.inCheck(n))finish(g,"Checkmate — "+nm(col)+" wins",col,"1");else finish(g,"Stalemate — draw","","")}else{arm(g);pushGame(g)}break}
+      g.mv+=(g.mv?"|":"")+mv.f+"-"+mv.t+"-"+(mv.pr||"");
+      g.hm=(S.b[mv.t]||mv.ep||S.b[mv.f].toUpperCase()=="P")?0:(g.hm||0)+1;
+      const end=E.gameEnd(n,PK.get(g.id)||{},g.hm,col);
+      if(end)finish(g,end.res,end.win,end.mate);else{arm(g);pushGame(g)}break}
     case"resign":{const g=games.get(m.g);if(!g||g.res)break;const c=g.w==ws.k?"w":g.b==ws.k?"b":null;if(!c)break;const o=c=="w"?"b":"w";finish(g,nm(c)+" resigned — "+nm(o)+" wins",o,"");break}
     case"draw":{const g=games.get(m.g);if(!g||g.res)break;const c=g.w==ws.k?"w":g.b==ws.k?"b":null;if(!c||!g.h)break;
       if(g.dr&&g.dr!=c)return finish(g,"Draw by agreement","","");if(!g.dr){g.dr=c;pushGame(g)}break}
@@ -84,6 +114,20 @@ function handle(ws,m){
     case"watch":{const g=games.get(m.g);if(!g||g.res)return err(ws,"This game has ended");if(gameOf(ws.k))return err(ws,"Finish your own game first");
       unwatch(ws);if(!SP.has(g.id))SP.set(g.id,new Set());SP.get(g.id).add(ws);send(ws,{t:"game",g,now:Date.now()});break}
     case"unwatch":unwatch(ws);break;
+    case"tcreate":{if(tourOf(u.k))return err(ws,"You are already in a tournament");
+      const t={id:crypto.randomBytes(3).toString("hex").toUpperCase(),name:String(m.name||"").trim().slice(0,30)||u.nick+"’s tournament",host:u.k,st:"lobby",p:[u.k],gone:new Set(),inv:new Set(),
+        mins:cl(m.mins,.5,180),inc:Math.round(cl(m.inc||0,0,60)),rnd:0,rounds:[],cur:[],pts:{[u.k]:{p:0,g:0,w:0,d:0,l:0}}};
+      TS.set(t.id,t);pushTour(t);break}
+    case"tinvite":{const t=tourOf(u.k),o=D.users[m.to];if(!t||t.host!=u.k||t.st!="lobby"||!o||!clients.has(o.k)||tourOf(o.k))return err(ws,"Cannot invite this player");
+      t.inv.add(o.k);to(o.k,{t:"tinv",id:t.id,nick:u.nick,name:t.name});break}
+    case"tjoin":{const id=String(m.id||"").trim().toUpperCase(),t=TS.get(id);if(!t||t.st!="lobby")return err(ws,"Tournament not found or already started");
+      if(tourOf(u.k))return err(ws,"You are already in a tournament");if(t.p.length>=16)return err(ws,"The tournament is full");
+      t.p.push(u.k);t.pts[u.k]={p:0,g:0,w:0,d:0,l:0};pushTour(t);break}
+    case"tstart":{const t=tourOf(u.k);if(!t||t.host!=u.k||t.st!="lobby")break;if(t.p.length<2)return err(ws,"Need at least 2 players");
+      t.st="run";t.rounds=pairings(t.p);nextRound(t);break}
+    case"tleave":{const t=tourOf(u.k);if(!t)break;
+      if(t.st=="lobby"){if(t.host==u.k){t.p.forEach(k=>to(k,{t:"tour",tour:null}));TS.delete(t.id)}else{t.p=t.p.filter(k=>k!=u.k);delete t.pts[u.k];send(ws,{t:"tour",tour:null});pushTour(t)}}
+      else{t.gone.add(u.k);send(ws,{t:"tour",tour:null});if(t.p.every(k=>t.gone.has(k)))TS.delete(t.id);else pushTour(t)}break}
     case"newrec":{const c=newRec(u);save();send(ws,{t:"rec",code:c});break}
   }
 }
