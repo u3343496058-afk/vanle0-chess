@@ -31,6 +31,7 @@ function on(m){switch(m.t){
   case"auth":me=m.me;ls.set("tok",m.token);view();if(m.rec)showRec(m.rec);break;
   case"rec":showRec(m.code);break;
   case"top":topList=m.list;if(me&&!(G&&gv))renderLobby();break;
+  case"coach":if(me)me.coach=m.c;ls.set("coach",m.c);if(G&&G.an)render();break;
   case"noauth":ls.del("tok");me=null;view();break;
   case"err":me?flash(m.m):authErr(m.m);break;
   case"online":online=m.list;if(me){me=online.find(u=>u.k==me.k)||me;renderMe();if(!(G&&gv))renderLobby()}break;
@@ -196,16 +197,16 @@ function pmApply(s,p,mc){const b=s.b.slice(),pc=b[p.f],u=pc.toUpperCase();let ca
   for(const q of[p.f,p.t])if(CR[q])for(const ch of CR[q])cas=cas.replace(ch,"");
   return{b,t:mc,cas,ep:-1}}
 function vState(){let s=S;const mc=myCol();for(const p of premoves)s=pmApply(s,p,mc);return s}
-/* where could this piece go if the opponent's pieces move away? own pieces block, enemy pieces do not */
+/* premove reach: nothing blocks (pieces may move or be captured before our turn); legality is checked when the move is played */
 function pmDests(s,i,mc){const b=s.b,p=b[i],w=mc=="w";if(!p||isW(p)!=w)return[];const r=i>>3,c=i&7,u=p.toUpperCase(),out=[],own=q=>q&&isW(q)==w;
-  const add=(rr,cc)=>{if(rr<0||rr>7||cc<0||cc>7)return false;const t=rr*8+cc;if(own(b[t]))return false;out.push(t);return true};
+  const add=(rr,cc)=>{if(rr<0||rr>7||cc<0||cc>7)return false;const t=rr*8+cc;out.push(t);return true};
   if(u=="N"||u=="K"){for(const[dr,dc]of u=="N"?NN:KK)add(r+dr,c+dc);
     if(u=="K"&&r==(w?7:0)&&c==4){const K=w?"K":"k",R=w?"R":"r";
-      if(s.cas.includes(K)&&b[i+3]===R&&!own(b[i+1])&&!own(b[i+2]))out.push(i+2);
-      if(s.cas.includes(w?"Q":"q")&&b[i-4]===R&&!own(b[i-1])&&!own(b[i-2])&&!own(b[i-3]))out.push(i-2)}}
+      if(s.cas.includes(K)&&b[i+3]===R)out.push(i+2);
+      if(s.cas.includes(w?"Q":"q")&&b[i-4]===R)out.push(i-2)}}
   else if(u=="P"){const d=w?-1:1,st=w?6:1;if(r+d>=0&&r+d<8){const t1=(r+d)*8+c;
     if(!own(b[t1])){out.push(t1);if(r==st&&!own(b[t1+d*8]))out.push(t1+d*8)}
-    for(const dc of[-1,1])if(c+dc>=0&&c+dc<8&&!own(b[t1+dc]))out.push(t1+dc)}}
+    for(const dc of[-1,1])if(c+dc>=0&&c+dc<8)out.push(t1+dc)}}
   else for(const set of u=="B"?[DD]:u=="R"?[OO]:[DD,OO])for(const[dr,dc]of set){let rr=r+dr,cc=c+dc;while(add(rr,cc)){rr+=dr;cc+=dc}}
   return out}
 /* ---------- game ---------- */
@@ -244,7 +245,7 @@ function click(i){
   if(arrows.length){arrows=[];drawArrows()}
   if(!live())return;const mc=myCol();
   if(mc==S.t){premoves=[];if(sel>=0&&attempt(sel,i,false))return;const p=S.b[i];sel=(p&&isW(p)==(mc=="w")&&L.some(x=>x.f==i)&&i!=sel)?i:-1}
-  else{const vs=vState(),p=vs.b[i];if(sel>=0&&i!=sel&&attempt(sel,i,false)){render();return}
+  else{const vs=vState(),p=vs.b[i],ownP=p&&isW(p)==(mc=="w"),recap=ownP&&attacked(vs.b,i,mc=="w"?"b":"w");if(sel>=0&&i!=sel&&(!ownP||recap)&&attempt(sel,i,false)){render();return}
     if(p&&isW(p)==(mc=="w"))sel=sel==i?-1:i;else{sel=-1;premoves=[]}}
   render()}
 function pRow(c,ds){
@@ -315,7 +316,7 @@ function renderPanel(){
       if(AN&&AN.cls[i]){const b=el("span");b.innerHTML=icn(AN.cls[i]);s.appendChild(b.firstChild)}if(i+1==c)curEl=s;return s};
     for(let i=0;i<hs.length;i+=2){m.appendChild(el("span","",(i/2+1)+"."));m.appendChild(mk(i));if(i+1<hs.length)m.appendChild(mk(i+1));else m.appendChild(el("span",""))}
     p.appendChild(m);if(curEl)m.scrollTop=curEl.offsetTop-m.clientHeight/2;else m.scrollTop=m.scrollHeight}
-  if(G.an)anPanel(p,c);
+  {const cb=$("#coachbar");cb.hidden=!G.an;if(G.an)anPanel(p,c);else cb.textContent=""}
   if(c<t&&!G.an)p.appendChild(el("p","hint","Viewing an earlier position — ▶▶ or ⏭ returns to the game."));
   const act=el("div","row");act.appendChild(btn("Flip board",()=>{flip=!flip;render()},true));
   act.appendChild(btn(snd.on?"Sound: on":"Sound: off",()=>{snd.on=!snd.on;ls.set("snd",snd.on?"1":"0");sound("move",true);renderPanel()},true));
@@ -365,10 +366,70 @@ function botTurn(){const g=LG;if(!g||g.res)return;const s0=JSON.parse(g.s);if((s
 function botModal(lv){if(G&&!G.res&&myCol())return flash("Finish your current game first");
   const cs=el("select");[["r","Random colour"],["w","I play White"],["b","I play Black"]].forEach(([v,t])=>{const o=el("option","",t);o.value=v;cs.appendChild(o)});
   modal(el("div","status","Bot "+BOTS[lv].n+" (≈"+BOTS[lv].r+")"),el("p","hint","A practice game: no clock, no rating change."),cs,btn("Start game",()=>{closeModal();startBot(lv,cs.value)}),btn("Cancel",closeModal,true))}
+/* ---------- coaches ---------- */
+let coachTm=0,coachKey="",anMine="w";
+const PN={P:"pawn",N:"knight",B:"bishop",R:"rook",Q:"queen",K:"king"};
+const pick=(a,i)=>a[(i*5+3)%a.length];
+const COACH={
+  r:{brilliant:["Brilliant?! You sacrificed my piece… and it worked. Okay, I forgive you.","Fine, fine, this one is brilliant. Don’t tell anyone I said that!"],
+    great:["Great move. Keep my pieces safe like that!","Not bad. That saves my money."],
+    best:["Best move. Finally, someone who protects my pieces!","That is the best move. I am almost happy."],
+    excellent:["Excellent. Cheap and effective, I like it.","Good. Nothing lost, nothing wasted."],
+    good:["Okay, that is fine. Nothing lost.","Fine. Just don’t lose anything."],
+    book:["Book move. Even I know this one.","Standard opening move. Don’t mess it up."],
+    inaccuracy:["Hmm, careful. Inaccuracies cost pieces!","That was loose. Watch my pieces, man!"],
+    bad:["That is bad, man. Really bad!","Why would you do that? My pieces are in danger!"],
+    mistake:["That was a mistake! Do you know how much those pieces cost?","A mistake?! My pieces are suffering here!"],
+    other:["Careful with my pieces, man.","Your opponent moves. Keep your eyes open!"]},
+  t:{brilliant:["WOW! That is brilliant, bro! I am so proud of you!","Brilliant move, bro! That was amazing!"],
+    great:["Great move, bro! You found the only good one!","That is great, bro! Keep it up!"],
+    best:["Best move, bro! You are playing so well!","Perfect, bro! That is the best move!"],
+    excellent:["Excellent, bro! Really nice!","Very nice move, bro! Keep going!"],
+    good:["Good move, bro! Solid and safe.","Nice one, bro! You are doing great."],
+    book:["A book move, bro. You know your theory!","Classic opening move, bro. Nice!"],
+    inaccuracy:["Small slip, bro, but no problem at all!","Not the most accurate, but you are still doing fine, bro!"],
+    bad:["That wasn’t ideal, bro, but we can fix it. Stay calm!","Tricky one. Don’t worry, you can still turn it around!"],
+    mistake:["No worries, bro! Even grandmasters make mistakes. The next move will be better!","That’s okay, bro. We learn from this. Keep fighting!"],
+    blunder:["Everything good, let’s try one more time, bro!","Everything is fine, bro! One bad move doesn’t define you. Let’s go again!","It’s okay, bro! Shake it off. You’ve got this!"],
+    other:["You’ve got this, bro!","Stay calm and keep playing, bro!"]}};
+function coachSay(R,c){
+  if(!AN)return[R?"Hold on, I am counting how many of my pieces you lost…":"Give me a second, bro. I am checking every move!","idle"];
+  if(c==0)return[R?"Welcome. I am Coach Rarenta. Every piece you lose is money out of my pocket, so watch yourself!":"Hi bro! I am Coach Taszareński. Let’s go through the game together. I believe in you!","idle"];
+  const i=c-1,k=AN.cls[i],hs=(G.h||"").split("|"),sn=hs[i]||"",mv=(G.mv||[])[i]||{},pre=H[i],mover=i%2?"b":"w",my=mover==anMine;
+  const pc=pre&&pre.b[mv.f]?pre.b[mv.f].toUpperCase():"P",cap=sn.includes("x"),cp=cap?((pre&&pre.b[mv.t])||"P").toUpperCase():"",traded=cap&&(hs[i+1]||"").includes("x");
+  const mp=PN[pc],xp=PN[cp]||"pawn",bad=["mistake","blunder"].includes(k),tb=COACH[R?"r":"t"];let a,mood="idle";
+  if(R){
+    if(my&&k=="blunder"){a=[`That was my ${mp}! What are you doing, man!!!`,`My ${mp}!!! What are you doing, man!!!`];mood="mad"}
+    else if(my&&bad){a=tb.mistake;mood="mad"}
+    else if(!my&&cap){a=[`That was my ${xp}! What are you doing, man!!!`,`He took my ${xp}! Do something!`,`My ${xp}! Gone! Unbelievable!`];mood="mad"}
+    else if(my&&cap&&traded){a=["Another trade? My pieces are not for sale!","You traded again?! Every exchange costs me!","Why trade? Keep my pieces on the board, man!"];mood="mad"}
+    else if(my&&cap){a=[`Free ${xp}! Now that is what I like to see.`,`You took a ${xp} for free. Finally some profit!`];mood="happy"}
+    else if(!my&&bad){a=["He blundered! Take his stuff, and protect mine!","Look at that, a free gift. Don’t waste it!"]}
+    else if(my){a=tb[k]||tb.other;mood=["brilliant","great","best"].includes(k)?"happy":["inaccuracy","bad"].includes(k)?"mad":"idle"}
+    else a=[`He played ${sn}. Careful with my pieces!`,...tb.other]}
+  else{
+    if(my&&bad){a=tb[k];mood="nod"}
+    else if(!my&&cap){a=[`He took your ${xp}, but it’s fine, bro! We can win it back.`,`Your ${xp} is gone, but don’t worry, bro. You’ve got this!`];mood="nod"}
+    else if(my&&cap&&traded){a=["Good trade, bro! Simplifying is smart.","Nice exchange, bro. Keep it up!"];mood="happy"}
+    else if(my&&cap){a=[`You won a ${xp}, bro! Great job!`,`A free ${xp}! Nice, bro!`];mood="happy"}
+    else if(!my&&bad){a=["He slipped, bro! This is your chance!","Your opponent made a mistake. Go and get it, bro!"]}
+    else if(my){a=tb[k]||tb.other;mood=["brilliant","great","best","excellent","good"].includes(k)?"happy":["inaccuracy","bad"].includes(k)?"nod":"idle"}
+    else a=[`Your opponent played ${sn}. You’ve got this, bro!`,...tb.other]}
+  let t=pick(a,i);
+  if(c==total()){const x=AN.acc[anMine]||0,p=x.toFixed(0)+"%";t+=R?` Accuracy: ${p}. ${x>=80?"Not bad. You kept most of my pieces.":"You wasted my pieces. Again!"}`:` Your accuracy was ${p}. ${x>=80?"Great job, bro!":"Good fight, bro! Let’s play one more!"}`}
+  return[t,mood]}
+function coachCard(c){
+  const id=(me&&me.coach)||ls.get("coach")||"t",R=id=="r",d=el("div","coachcard"),sw=el("div","cswitch");
+  [["t","Coach Taszareński"],["r","Coach Rarenta"]].forEach(([k,n])=>sw.appendChild(btn(n,()=>{tx({t:"coach",c:k});if(me)me.coach=k;ls.set("coach",k);render()},k!=id)));
+  const im=el("img","cimg"),side=el("div","cside"),bub=el("div","bubble");im.src=R?"coach-rarenta.png":"coach-taszarenski.png";im.alt=R?"Coach Rarenta":"Coach Taszareński";im.draggable=false;
+  let[full,mood]=coachSay(R,c);const key=id+(AN?c:"w"),same=key==coachKey;coachKey=key;clearInterval(coachTm);
+  if(same){mood="idle";bub.textContent=full}else{let n=0;coachTm=setInterval(()=>{n+=2;bub.textContent=full.slice(0,n);if(n>=full.length)clearInterval(coachTm)},16)}
+  im.classList.add(mood);side.append(bub,sw);d.append(im,side);return d}
+function drawCoachBar(c){const cb=$("#coachbar");cb.textContent="";cb.appendChild(coachCard(c))}
 /* ---------- game analysis ---------- */
 let anId=0,anProg=0;
 function openAnalysis(r){const rp=replay(r.mv),g={id:"AN"+Date.now(),an:1,local:1,mv:r.mv,h:r.h,w:"~w",b:"~b",wn:r.wn,bn:r.bn,wt:0,bt:0,inc:0,ts:0,res:r.res,win:r.win,mate:r.mate,last:"",dr:"",rd:null,s:JSON.stringify(rp.H[rp.H.length-1])};
-  setGame(g);vp=0;flip=!!r.flip;if(rp.M.length)startAn();render()}
+  setGame(g);vp=0;flip=!!r.flip;anMine=r.flip?"b":"w";if(rp.M.length)startAn();render()}
 function startAn(){const id=++wid;anId=id;AN=null;anProg=0;
   wcb[id]=d=>{if(!G||!G.an||anId!=id)return;if(d.t=="p"){anProg=d.i;renderPanel()}else if(d.t=="done"){delete wcb[id];finishAn(d);render()}};
   worker().postMessage({t:"an",id,mv:G.mv.split("|"),depth:4})}
@@ -396,14 +457,14 @@ function finishAn(d){const n=HM.length,cls=[],ac={w:[],b:[]},cnt={w:{},b:{}},hs=
 const evTxt=v=>Math.abs(v)>90000?(v>0?"+M":"−M"):(v>0?"+":v<0?"−":"")+Math.abs(v/100).toFixed(1);
 function anPanel(p,c){
   const eb=$("#evb");eb.hidden=!AN;
-  if(!AN){p.appendChild(el("p","hint","Coach is analysing… "+anProg+"/"+(total()+1)));return}
+  if(!AN){drawCoachBar(0);p.appendChild(el("p","hint","Coach is analysing… "+anProg+"/"+(total()+1)));return}
   eb.textContent="";const f=el("div","evf");f.style.width=wp(AN.ev[c])+"%";eb.appendChild(f);eb.appendChild(el("span","evt",evTxt(AN.ev[c])));
   const box=el("div","coach"),PH={brilliant:"is brilliant — a sacrifice that pays off",great:"is the only good move here",best:"is the best move",excellent:"is an excellent move",good:"is a good move",book:"is a book move",inaccuracy:"is an inaccuracy",bad:"is a bad move",mistake:"is a mistake",blunder:"is a blunder"};
   if(c>0){const i=c-1,k=AN.cls[i],sn=G.h.split("|")[i],h=el("div","cm"),ib=el("span","big");ib.innerHTML=badgeSvg(k);h.append(ib,el("span","",sn+" "+PH[k]));box.appendChild(h);
     if(k=="book"&&AN.bk[i]&&AN.bk[i]!="~")box.appendChild(el("p","hint",AN.bk[i]));
     if(["inaccuracy","bad","mistake","blunder"].includes(k)&&AN.best[i]){const bm=legal(H[i]).find(x=>x.f==AN.best[i].f&&x.t==AN.best[i].t&&(x.pr||"")==(AN.best[i].pr||""));if(bm)box.appendChild(el("p","hint","Best was "+san(H[i],bm,apply(H[i],bm))))}}
   else box.appendChild(el("p","hint","Use ◀ ▶ to step through the game. The coach rates every move."));
-  p.appendChild(box);
+  drawCoachBar(c);p.appendChild(box);
   const sm=el("div","acc");for(const col of["w","b"]){const d=el("div","ac");d.appendChild(el("b","",G[col+"n"]));d.appendChild(el("span","big",AN.acc[col].toFixed(1)+"%"));
     const l=el("div");for(const k of Object.keys(CL))if(AN.cnt[col][k]){const x=el("span","cn");x.innerHTML=icn(k)+AN.cnt[col][k];l.appendChild(x)}d.appendChild(l);sm.appendChild(d)}p.appendChild(sm);
   const W_=300,Hh=60,n=AN.ev.length,pts=AN.ev.map((v,i)=>(i/(Math.max(1,n-1))*W_).toFixed(1)+","+(Hh-wp(v)/100*Hh).toFixed(1)).join(" ");

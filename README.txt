@@ -31,3 +31,5 @@ Brilliant (!!) теперь засчитывается, когда игрок о
 --- 2.3 ---
 Подсветка клетки правой кнопкой теперь под фигурой; премув взятия на проходе и взятия пешкой по диагонали;
 подтверждение сдачи прямо в панели (без окна браузера); на телефоне прокрутка одним пальцем (фигуру берёт только долгое удержание).
+
+Coaches: coach-rarenta.png and coach-taszarenski.png are shown in the game analysis; pick a coach with the two buttons above the speech bubble.

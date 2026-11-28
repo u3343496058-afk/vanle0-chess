@@ -152,6 +152,28 @@ header>*{min-width:0}
 .tt{display:grid;grid-template-columns:1.6em minmax(0,1fr) repeat(4,1.9em) 2.6em;gap:6px 4px;font-size:14px;align-items:center}
 .tt .nm{display:flex;gap:6px;align-items:center;min-width:0}.tt .nm span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tt>*{text-align:center}.tt .nm{text-align:left}
+.coachcard{display:flex;flex-direction:column;gap:8px;margin-bottom:10px}
+.cswitch{display:flex;gap:6px;flex-wrap:wrap}.cswitch .btn{padding:6px 10px;font-size:13px}
+.crow{display:flex;align-items:flex-end;gap:12px}
+.cimg{width:96px;height:auto;flex:none;transform-origin:50% 100%;animation:cfloat 3.6s ease-in-out infinite;filter:drop-shadow(0 4px 8px rgba(0,0,0,.5));-webkit-user-drag:none;user-select:none;pointer-events:none}
+.cimg.mad{animation:cmad .5s ease-in-out 3,cfloat 3.6s ease-in-out 1.5s infinite;filter:drop-shadow(0 0 10px rgba(217,58,64,.85))}
+.cimg.happy{animation:chappy .55s ease-out 2,cfloat 3.6s ease-in-out 1.1s infinite;filter:drop-shadow(0 0 10px rgba(232,196,106,.85))}
+.cimg.nod{animation:cnod 1.2s ease-in-out 2,cfloat 3.6s ease-in-out 2.4s infinite}
+.bubble{position:relative;flex:1;min-width:0;background:#2a2d31;border:1px solid var(--gold2);border-radius:14px;padding:10px 12px;font-weight:600;line-height:1.35;min-height:3.4em;overflow-wrap:anywhere;animation:cpop .25s ease-out}
+.bubble::before{content:"";position:absolute;left:-8px;bottom:16px;width:14px;height:14px;background:#2a2d31;border-left:1px solid var(--gold2);border-bottom:1px solid var(--gold2);transform:rotate(45deg)}
+@keyframes cfloat{0%,100%{transform:translateY(0) rotate(0)}50%{transform:translateY(-4px) rotate(.8deg)}}
+@keyframes cmad{0%,100%{transform:translateX(0) rotate(0)}20%{transform:translateX(-5px) rotate(-3deg)}40%{transform:translateX(5px) rotate(3deg)}60%{transform:translateX(-4px) rotate(-2deg)}80%{transform:translateX(4px) rotate(2deg)}}
+@keyframes chappy{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-14px) scale(1.05)}}
+@keyframes cnod{0%,100%{transform:rotate(0)}30%{transform:rotate(-4deg)}70%{transform:rotate(4deg)}}
+@keyframes cpop{from{transform:scale(.7);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){.cimg,.bubble{animation:none!important}}
+#coachbar{margin-bottom:10px;padding:10px;background:linear-gradient(135deg,#2a2d31,#1f2124);border:1px solid var(--gold2);border-radius:12px}
+.coachcard{flex-direction:row;align-items:flex-start;gap:14px;margin:0}
+.cside{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.cimg{width:92px}
+.bubble{flex:none;border:2px solid var(--gold);border-radius:6px;background:#17191c;padding:10px 12px;min-height:3.6em;margin-top:6px;box-shadow:3px 3px 0 rgba(232,196,106,.25)}
+.bubble::before{left:-10px;top:18px;bottom:auto;width:16px;height:16px;background:#17191c;border:0;border-left:2px solid var(--gold);border-bottom:2px solid var(--gold);transform:rotate(45deg)}
+.cswitch .btn{padding:5px 9px;font-size:12px}
 </style>
 </head>
 <body>
@@ -161,7 +183,7 @@ header>*{min-width:0}
 <div id="auth" hidden></div>
 <div id="lobby" hidden></div>
 <div class="game" id="gv" hidden>
-<div class="boardbox"><div class="mini" id="mini"></div><div class="bwrap"><div id="board" role="grid" aria-label="Chessboard"></div><svg id="ar" viewBox="0 0 8 8"></svg></div><div id="evb" hidden></div></div>
+<div class="boardbox"><div id="coachbar" hidden></div><div class="mini" id="mini"></div><div class="bwrap"><div id="board" role="grid" aria-label="Chessboard"></div><svg id="ar" viewBox="0 0 8 8"></svg></div><div id="evb" hidden></div></div>
 <div class="panel" id="panel"></div>
 </div>
 </div>

@@ -5,7 +5,7 @@ let D={users:{}};try{D=JSON.parse(fs.readFileSync(DB,"utf8"))}catch(e){}
 for(const u of Object.values(D.users))if(typeof u.r!="number")u.r=1200;
 const save=()=>{try{fs.writeFileSync(DB,JSON.stringify(D))}catch(e){console.error(e)}};
 const MIME={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json",".txt":"text/plain"};
-const PUB=new Set(["index.html","engine.js","app.js","favicon.ico","favicon-32.png","icon-maskable-512.png","icon-192.png","icon-512.png","apple-touch-icon.png","manifest.webmanifest","robots.txt","bot.js"]);
+const PUB=new Set(["index.html","engine.js","app.js","favicon.ico","favicon-32.png","icon-maskable-512.png","icon-192.png","icon-512.png","apple-touch-icon.png","manifest.webmanifest","robots.txt","bot.js","coach-rarenta.png","coach-taszarenski.png"]);
 const srv=http.createServer((q,r)=>{let n="index.html";try{n=decodeURIComponent(q.url.split("?")[0]).slice(1)||n}catch(e){}
   if(!PUB.has(n)){r.writeHead(404);return r.end("Not found")}
   r.writeHead(200,{"Content-Type":MIME[path.extname(n)]||"application/octet-stream","Cache-Control":"no-cache"});fs.createReadStream(path.join(__dirname,n)).pipe(r)});
@@ -15,7 +15,7 @@ const same=(a,b)=>a.length==b.length&&crypto.timingSafeEqual(Buffer.from(a),Buff
 const clients=new Map(),games=new Map(),chals=new Map(),TM=new Map(),SP=new Map(),RT=new Map(),PK=new Map(),TS=new Map();
 const send=(ws,o)=>{if(ws.readyState==1)ws.send(JSON.stringify(o))};
 const to=(k,o)=>(clients.get(k)||[]).forEach(w=>send(w,o));
-const pub=u=>({nick:u.nick,k:u.k,photo:u.photo||"",r:u.r,w:u.w,l:u.l,d:u.d});
+const pub=u=>({nick:u.nick,k:u.k,photo:u.photo||"",coach:u.coach||"t",r:u.r,w:u.w,l:u.l,d:u.d});
 const gameOf=k=>[...games.values()].find(g=>!g.res&&(g.w==k||g.b==k));
 const nm=c=>c=="w"?"White":"Black";
 const okPhoto=p=>typeof p=="string"&&p.length<60000&&/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p)?p:"";
@@ -88,6 +88,7 @@ function handle(ws,m){
   if(!ws.k)return;const u=D.users[ws.k];
   switch(m.t){
     case"logout":u.tok=u.tok.filter(t=>t!=m.token);save();unwatch(ws);clients.get(ws.k)&&clients.get(ws.k).delete(ws);ws.k=null;online();break;
+    case"coach":if(m.c=="r"||m.c=="t"){u.coach=m.c;save();to(ws.k,{t:"coach",c:u.coach})}break;
     case"photo":u.photo=okPhoto(m.photo);save();online();break;
     case"chal":{const t=D.users[m.to];if(!t||t.k==u.k||!clients.has(t.k))return err(ws,"Player is offline");
       if(gameOf(u.k)||gameOf(t.k))return err(ws,"Someone is already in a game");
