@@ -55,7 +55,10 @@ const sqn=i=>"abcdefgh"[i&7]+(8-(i>>3));
 function san(s,m,n){
   let t;
   if(m.ca)t=m.t>m.f?"O-O":"O-O-O";
-  else{const p=s.b[m.f].toUpperCase(),cap=s.b[m.t]||m.ep;t=(p=="P"?(cap?sqn(m.f)[0]:""):p)+(cap?"x":"")+sqn(m.t)+(m.pr?"="+m.pr:"")}
+  else{const p=s.b[m.f].toUpperCase(),cap=s.b[m.t]||m.ep;let dis="";
+    if(p!="P"&&p!="K"){const o=legal(s).filter(x=>x.t==m.t&&x.f!=m.f&&s.b[x.f]==s.b[m.f]);
+      if(o.length){const f=sqn(m.f);dis=!o.some(x=>(x.f&7)==(m.f&7))?f[0]:!o.some(x=>(x.f>>3)==(m.f>>3))?f[1]:f}}
+    t=(p=="P"?(cap?sqn(m.f)[0]:""):p+dis)+(cap?"x":"")+sqn(m.t)+(m.pr?"="+m.pr:"")}
   if(inCheck(n))t+=legal(n).length?"+":"#";
   return t;
 }

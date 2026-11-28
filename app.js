@@ -158,22 +158,25 @@ function tourModal(){const f=(l,v,t)=>{const d=el("div","fld");d.appendChild(el(
 let AX=null;const snd={on:ls.get("snd")!="0"};
 function ax(){if(!AX){try{AX=new(window.AudioContext||window.webkitAudioContext)()}catch(e){}}if(AX&&AX.state=="suspended")AX.resume();return AX}
 addEventListener("pointerdown",()=>ax());addEventListener("keydown",()=>ax());
-function nz(t,d,v,f,q){const c=AX,n=Math.max(1,c.sampleRate*d|0),buf=c.createBuffer(1,n,c.sampleRate),a=buf.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);
-  const s=c.createBufferSource();s.buffer=buf;const fl=c.createBiquadFilter();fl.type="bandpass";fl.frequency.value=f;fl.Q.value=q||1;const g=c.createGain();g.gain.value=v;s.connect(fl);fl.connect(g);g.connect(c.destination);s.start(t)}
-function tn(t,d,f,v,type,f2){const c=AX,o=c.createOscillator(),g=c.createGain();o.type=type||"sine";o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);
-  g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+.02)}
-function sound(k,mine){if(!snd.on||!ax())return;const t=AX.currentTime+.01,f=mine?1:.82;
-  const mv=(t0,v)=>{nz(t0,.05,v,1500*f,.8);tn(t0,.09,170*f,v*.9,"sine",90)};
+/* A piece set down on a wooden board: a few short, damped wood resonances plus a very soft contact tick (no noise burst, no pitch drop). */
+function knock(t,f0,v,len){const c=AX,out=c.createGain(),lp=c.createBiquadFilter();lp.type="lowpass";lp.frequency.value=3600;out.gain.value=v;out.connect(lp);lp.connect(c.destination);const k=len||1;
+  [[1,1,.085],[1.94,.5,.06],[3.1,.26,.042],[4.9,.1,.028]].forEach(([r,a,d])=>{const o=c.createOscillator(),g=c.createGain();o.type="sine";o.frequency.value=f0*r*(1+(Math.random()-.5)*.025);
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(a,t+.003);g.gain.exponentialRampToValueAtTime(.0001,t+d*k);o.connect(g);g.connect(out);o.start(t);o.stop(t+d*k+.03)});
+  const n=Math.floor(c.sampleRate*.007),b=c.createBuffer(1,n,c.sampleRate),a=b.getChannelData(0);for(let i=0;i<n;i++)a[i]=(Math.random()*2-1)*Math.pow(1-i/n,2);
+  const s=c.createBufferSource();s.buffer=b;const f=c.createBiquadFilter();f.type="lowpass";f.frequency.value=1800;const g=c.createGain();g.gain.value=.25;s.connect(f);f.connect(g);g.connect(out);s.start(t)}
+function note(t,f,d,v){const c=AX,g=c.createGain();g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(v,t+.006);g.gain.exponentialRampToValueAtTime(.0001,t+d);g.connect(c.destination);
+  [[1,1],[4,.12]].forEach(([r,a])=>{const o=c.createOscillator(),h=c.createGain();o.type="sine";o.frequency.value=f*r;h.gain.value=a;o.connect(h);h.connect(g);o.start(t);o.stop(t+d+.03)})}
+function sound(k,mine){if(!snd.on||!ax())return;const t=AX.currentTime+.01,m=mine?1:.9,vv=mine?1:.82;
   switch(k){
-    case"move":mv(t,.9);break;
-    case"cap":nz(t,.09,1.2,900*f,.7);tn(t,.12,140*f,1,"sine",70);nz(t+.035,.06,.7,2200,1);break;
-    case"castle":mv(t,.8);mv(t+.11,.9);break;
-    case"check":mv(t,.9);tn(t+.06,.16,880,.22,"triangle",660);tn(t+.06,.16,1320,.08,"sine");break;
-    case"promo":mv(t,.8);tn(t+.05,.2,660,.2,"triangle",990);break;
-    case"mate":mv(t,1);[392,330,262,196].forEach((q,i)=>tn(t+.12+i*.13,.35,q,.28,"triangle"));break;
-    case"end":[523,392,330].forEach((q,i)=>tn(t+i*.12,.3,q,.25,"triangle"));break;
-    case"draw":[440,440].forEach((q,i)=>tn(t+i*.18,.3,q,.25,"sine"));break;
-    case"start":mv(t,.7);mv(t+.12,.7)}}
+    case"move":knock(t,300*m,.95*vv);break;
+    case"cap":knock(t,190*m,1*vv,1.5);knock(t+.001,330*m,.7*vv);knock(t+.05,260*m,.55*vv,.9);break;
+    case"castle":knock(t,320*m,.8*vv);knock(t+.13,250*m,.85*vv);break;
+    case"check":knock(t,300*m,.9*vv);note(t+.09,880,.32,.1);note(t+.2,1175,.4,.09);break;
+    case"promo":knock(t,300*m,.8*vv);[523,659,880,1175].forEach((q,i)=>note(t+.08+i*.07,q,.25,.08));break;
+    case"mate":knock(t,160*m,1.1*vv,2);knock(t+.002,260*m,.8*vv,1.4);[[392,0],[311,0],[196,0]].forEach(([q])=>note(t+.2,q,1.1,.11));note(t+.55,262,1,.09);break;
+    case"end":[523,392,330].forEach((q,i)=>note(t+i*.14,q,.5,.1));break;
+    case"draw":[440,440].forEach((q,i)=>note(t+i*.2,q,.5,.1));break;
+    case"start":knock(t,300*m,.7);knock(t+.14,300*m,.7)}}
 const kindOf=s=>s.includes("#")?"mate":s.includes("+")?"check":s.startsWith("O-O")?"castle":s.includes("=")?"promo":s.includes("x")?"cap":"move";
 /* ---------- history, material ---------- */
 function replay(k){const Hs=[initState()],Ms=[];if(k)for(const x of k.split("|")){const[f,t,pr]=x.split("-"),m=legal(Hs[Hs.length-1]).find(z=>z.f==+f&&z.t==+t&&(z.pr||"")==pr);if(!m)break;Ms.push(m);Hs.push(apply(Hs[Hs.length-1],m))}return{H:Hs,M:Ms}}
@@ -257,13 +260,13 @@ function dState(){const c=cur();if(G.an||c<total())return H[c];if(live()&&premov
 function render(){
   const mc=myCol(),fl=G.an?flip:((mc=="b")!==flip);curFl=fl;
   const c=cur(),atEnd=c==total(),ds=dState(),bd=$("#board"),lm=c>0?HM[c-1]:null,lastP=lm?[lm.f,lm.t]:[],ck=inCheck(ds)?kingOf(ds,ds.t):-1;
-  const my=live()&&mc==S.t,tg=new Map();
+  const anC=(AN&&c>0&&AN.cls[c-1])||"",my=live()&&mc==S.t,tg=new Map();
   if(live()&&sel>=0){if(my)L.filter(m=>m.f==sel).forEach(m=>tg.set(m.t,1));else pmDests(ds,sel,mc).forEach(t=>tg.set(t,1))}
   const pm=live()?premoves.flatMap(p=>[p.f,p.t]):[],cells=[];
   bd.textContent="";
   for(let vr=0;vr<8;vr++)for(let vc=0;vc<8;vc++){
     const i=fl?(7-vr)*8+(7-vc):vr*8+vc,r=i>>3,cc=i&7,p=ds.b[i],d=document.createElement("div");
-    d.className="sq "+((r+cc)%2?"d":"l")+(lastP.includes(i)?" last":"")+(i==sel?" sel":"")+(i==ck?" chk":"")+(pm.includes(i)?" pm":"")+(tg.has(i)?" tg"+(p?" cap":""):"");
+    d.className="sq "+((r+cc)%2?"d":"l")+(lastP.includes(i)&&!anC?" last":"")+(i==sel?" sel":"")+(i==ck?" chk":"")+(pm.includes(i)?" pm":"")+(tg.has(i)?" tg"+(p?" cap":""):"");
     d.classList.add(((r+cc)%2?"dt":"lt")+((r*5+cc*3)%12));
     d.setAttribute("role","gridcell");d.setAttribute("aria-label",sqn(i)+(p?" "+p:""));
     if(p){const e=document.createElement("i");e.innerHTML=pieceHtml(p);d.appendChild(e)}
@@ -274,10 +277,27 @@ function render(){
     if(!G.win){for(const k of[kw,kb])cells[k]&&cells[k].appendChild(bg("draw","="))}
     else{const lose=G.win=="w"?"b":"w",wk=kingOf(ds,G.win),lk=kingOf(ds,lose);
       if(cells[lk])cells[lk].appendChild(bg("lose",G.mate?kn(lose):ICON_LOSE));if(cells[wk])cells[wk].appendChild(bg("win",ICON_WIN))}}
-  if(AN&&c>0&&AN.cls[c-1]&&cells[HM[c-1].t]){const k=CL[AN.cls[c-1]],s=el("span","bdg mk",k[0]);s.style.background=k[1];cells[HM[c-1].t].appendChild(s)}
+  if(anC){for(const q of[lm.f,lm.t]){const h=el("span","hl");h.style.background=CL[anC].c;cells[q].prepend(h)}
+    const s=el("span","bdg mk");s.innerHTML=badgeSvg(anC);cells[lm.t].appendChild(s)}
   if(lm&&!G.an&&atEnd&&G.last&&G.last!==animDone){animDone=G.last;if(skip!==G.last)slide(cells[lm.t],lm.f,lm.t);skip=""}
   drawArrows();renderPanel();return cells}
-const CL={best:["★","#5b8a3c","Best"],excellent:["!","#7fa650","Excellent"],good:["✓","#8c9a6e","Good"],inaccuracy:["?!","#d9a400","Inaccuracy"],mistake:["?","#e58f2a","Mistake"],blunder:["??","#ca3431","Blunder"]};
+/* move ratings, best -> worst (icons follow the chess.com style) */
+const CL={brilliant:{c:"#1baca6",n:"Brilliant",i:"!!"},great:{c:"#5c8bb0",n:"Great",i:"!"},best:{c:"#8cb33a",n:"Best",i:"star"},excellent:{c:"#76b531",n:"Excellent",i:"thumb"},good:{c:"#7fb02a",n:"Good",i:"check"},book:{c:"#c99a64",n:"Book",i:"book"},
+  inaccuracy:{c:"#f2b81c",n:"Inaccuracy",i:"?!"},bad:{c:"#f0924d",n:"Bad move",i:"?"},mistake:{c:"#d9403f",n:"Mistake",i:"x"},blunder:{c:"#d63a3a",n:"Blunder",i:"??"}};
+function badgeSvg(k){const o=CL[k],tx=(s,sz)=>`<text x="50" y="${s.length>1?65:68}" text-anchor="middle" font-family="Onest,Arial,sans-serif" font-weight="900" font-size="${sz}" fill="#fff">${s}</text>`;let g;
+  switch(o.i){
+    case"star":{const p=[];for(let q=0;q<10;q++){const R=q%2?12:30,an=-Math.PI/2+q*Math.PI/5;p.push((50+R*Math.cos(an)).toFixed(1)+","+(52+R*Math.sin(an)).toFixed(1))}g=`<polygon points="${p.join(" ")}" fill="#fff"/>`;break}
+    case"thumb":g='<path d="M26 46h11v28H26z M41 74V47l9-19c4-1 8 2 7 7l-2 10h17c4 0 7 4 6 8l-4 19c-1 3-3 4-6 4z" fill="#fff"/>';break;
+    case"check":g='<polyline points="27,52 43,68 74,32" fill="none" stroke="#fff" stroke-width="13" stroke-linecap="round" stroke-linejoin="round"/>';break;
+    case"x":g='<path d="M31 31L69 69M69 31L31 69" stroke="#fff" stroke-width="13" stroke-linecap="round"/>';break;
+    case"book":g='<path d="M48 36C40 31 31 30 22 33V69C31 66 40 67 48 72Z M52 36C60 31 69 30 78 33V69C69 66 60 67 52 72Z" fill="#fff"/>';break;
+    default:g=tx(o.i,o.i.length>1?44:58)}
+  return`<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="${o.c}" stroke="#454a45" stroke-width="7"/><circle cx="50" cy="50" r="42" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="2"/>${g}</svg>`}
+const icn=k=>'<i class="ic">'+badgeSvg(k)+'</i>';
+/* opening book (SAN lines): a move is "Book" while the game stays inside a known line */
+const BOOK=["Italian Game: Giuoco Piano|e4 e5 Nf3 Nc6 Bc4 Bc5 c3 Nf6 d3 d6 O-O O-O", "Italian Game: Two Knights|e4 e5 Nf3 Nc6 Bc4 Nf6 Ng5 d5 exd5 Na5 Bb5 c6 dxc6 bxc6 Be2 h6 Nf3 e4", "Evans Gambit|e4 e5 Nf3 Nc6 Bc4 Bc5 b4 Bxb4 c3 Ba5 d4 exd4 O-O Nge7", "Scotch Game|e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Nf6 Nxc6 bxc6 e5 Qe7 Qe2 Nd5 c4 Ba6", "Scotch Game: Classical|e4 e5 Nf3 Nc6 d4 exd4 Nxd4 Bc5 Be3 Qf6 c3 Nge7 Bc4 O-O", "Scotch Gambit|e4 e5 Nf3 Nc6 d4 exd4 Bc4 Nf6 e5 d5 Bb5 Ne4 Nxd4 Bd7", "Ruy Lopez: Morphy Defence|e4 e5 Nf3 Nc6 Bb5 a6 Ba4 Nf6 O-O Be7 Re1 b5 Bb3 d6 c3 O-O h3 Na5 Bc2 c5 d4 Qc7", "Ruy Lopez: Berlin Defence|e4 e5 Nf3 Nc6 Bb5 Nf6 O-O Nxe4 d4 Nd6 Bxc6 dxc6 dxe5 Nf5 Qxd8 Kxd8", "Ruy Lopez: Exchange|e4 e5 Nf3 Nc6 Bb5 a6 Bxc6 dxc6 O-O f6 d4 exd4 Nxd4 c5 Nb3 Qxd1 Rxd1 Bg4", "Petrov Defence|e4 e5 Nf3 Nf6 Nxe5 d6 Nf3 Nxe4 d4 d5 Bd3 Nc6 O-O Be7 c4 Nb4", "Four Knights Game|e4 e5 Nf3 Nc6 Nc3 Nf6 Bb5 Bb4 O-O O-O d3 Bxc3 bxc3 d6 Bg5 Qe7", "Vienna Game|e4 e5 Nc3 Nf6 f4 d5 fxe5 Nxe4 Nf3 Be7 d3 Nxc3 bxc3 O-O", "King's Gambit|e4 e5 f4 exf4 Nf3 g5 h4 g4 Ne5 Nf6 Bc4 d5 exd5 Bd6", "King's Gambit Declined|e4 e5 f4 Bc5 Nf3 d6 c3 Nf6 d4 exd4 cxd4 Bb6", "Danish Gambit|e4 e5 d4 exd4 c3 dxc3 Bc4 cxb2 Bxb2 d5 Bxd5 Nf6", "Latvian Gambit|e4 e5 Nf3 f5 Nxe5 Qf6 d4 d6 Nc4 fxe4 Nc3 Qg6", "Philidor Defence|e4 e5 Nf3 d6 d4 Nf6 Nc3 Nbd7 Bc4 Be7 O-O O-O", "Bishop's Opening|e4 e5 Bc4 Nf6 d3 c6 Nf3 d5 Bb3 Bd6 Nc3 O-O", "Center Game|e4 e5 d4 exd4 Qxd4 Nc6 Qe3 Nf6 Nc3 Bb4 Bd2 O-O", "Ponziani Opening|e4 e5 Nf3 Nc6 c3 Nf6 d4 Nxe4 d5 Ne7 Nxe5 Ng6 Qd3 Nxe5 Qxe4 d6", "Sicilian Defence: Najdorf|e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 a6 Be3 e5 Nb3 Be6 f3 Be7 Qd2 O-O O-O-O Nbd7", "Sicilian Defence: Dragon|e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 g6 Be3 Bg7 f3 O-O Qd2 Nc6 Bc4 Bd7 O-O-O Rc8", "Sicilian Defence: Classical|e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 d6 Bg5 e6 Qd2 a6 O-O-O Bd7 f4 Be7", "Sicilian Defence: Sveshnikov|e4 c5 Nf3 Nc6 d4 cxd4 Nxd4 Nf6 Nc3 e5 Ndb5 d6 Bg5 a6 Na3 b5 Nd5 Be7", "Sicilian Defence: Scheveningen|e4 c5 Nf3 d6 d4 cxd4 Nxd4 Nf6 Nc3 e6 Be2 Be7 O-O O-O f4 Nc6 Be3 Qc7", "Sicilian Defence: Taimanov|e4 c5 Nf3 e6 d4 cxd4 Nxd4 Nc6 Nc3 Qc7 Be3 a6 Qd2 Nf6 O-O-O Bb4", "Sicilian Defence: Alapin|e4 c5 c3 Nf6 e5 Nd5 d4 cxd4 Nf3 Nc6 cxd4 d6 Bc4 Nb6 Bb5 dxe5 Nxe5 Bd7", "Sicilian Defence: Closed|e4 c5 Nc3 Nc6 g3 g6 Bg2 Bg7 d3 d6 Be3 e6 Qd2 Nge7", "Sicilian Defence: Smith-Morra Gambit|e4 c5 d4 cxd4 c3 dxc3 Nxc3 Nc6 Nf3 d6 Bc4 e6 O-O Nf6 Qe2 Be7", "French Defence: Advance|e4 e6 d4 d5 e5 c5 c3 Nc6 Nf3 Qb6 a3 Nh6 b4 cxd4 cxd4 Nf5", "French Defence: Winawer|e4 e6 d4 d5 Nc3 Bb4 e5 c5 a3 Bxc3 bxc3 Ne7 Qg4 Qc7 Qxg7 Rg8 Qxh7 cxd4", "French Defence: Classical|e4 e6 d4 d5 Nc3 Nf6 Bg5 Be7 e5 Nfd7 Bxe7 Qxe7 f4 O-O Nf3 c5", "French Defence: Tarrasch|e4 e6 d4 d5 Nd2 Nf6 e5 Nfd7 Bd3 c5 c3 Nc6 Ne2 cxd4 cxd4 f6", "French Defence: Exchange|e4 e6 d4 d5 exd5 exd5 Nf3 Nf6 Bd3 Bd6 O-O O-O Bg5 Bg4", "Caro-Kann Defence: Classical|e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6", "Caro-Kann Defence: Advance|e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 Be3 Qb6 Nc3 Nc6 O-O cxd4", "Caro-Kann Defence: Panov Attack|e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6 Nf3 Be7 cxd5 Nxd5 Bd3 Nc6", "Scandinavian Defence|e4 d5 exd5 Qxd5 Nc3 Qa5 d4 Nf6 Nf3 c6 Bc4 Bf5 Bd2 e6", "Pirc Defence|e4 d6 d4 Nf6 Nc3 g6 Nf3 Bg7 Be2 O-O O-O c6 a4 Nbd7 Re1 e5", "Modern Defence|e4 g6 d4 Bg7 Nc3 d6 Be3 a6 Qd2 b5 f3 Nd7 Bd3 Bb7", "Alekhine's Defence|e4 Nf6 e5 Nd5 d4 d6 Nf3 Bg4 Be2 e6 O-O Be7 h3 Bh5 c4 Nb6", "Queen's Gambit Declined|d4 d5 c4 e6 Nc3 Nf6 Bg5 Be7 e3 O-O Nf3 Nbd7 Rc1 c6 Bd3 dxc4 Bxc4 Nd5", "Queen's Gambit Accepted|d4 d5 c4 dxc4 Nf3 Nf6 e3 e6 Bxc4 c5 O-O a6 Qe2 b5 Bb3 Nc6 Rd1 Qc7", "Slav Defence|d4 d5 c4 c6 Nf3 Nf6 Nc3 dxc4 a4 Bf5 e3 e6 Bxc4 Bb4 O-O Nbd7 Qe2 Bg6", "Semi-Slav Defence|d4 d5 c4 c6 Nf3 Nf6 Nc3 e6 e3 Nbd7 Bd3 dxc4 Bxc4 b5 Bd3 a6 e4 c5", "Albin Counter Gambit|d4 d5 c4 e5 dxe5 d4 Nf3 Nc6 g3 Be6 Nbd2 Qd7 Bg2 O-O-O", "King's Indian Defence|d4 Nf6 c4 g6 Nc3 Bg7 e4 d6 Nf3 O-O Be2 e5 O-O Nc6 d5 Ne7 Ne1 Nd7", "Nimzo-Indian Defence|d4 Nf6 c4 e6 Nc3 Bb4 e3 O-O Bd3 d5 Nf3 c5 O-O Nc6 a3 Bxc3 bxc3 dxc4 Bxc4 Qc7", "Queen's Indian Defence|d4 Nf6 c4 e6 Nf3 b6 g3 Ba6 b3 Bb4 Bd2 Be7 Bg2 c6 Bc3 d5 Ne5 Nfd7", "Grünfeld Defence|d4 Nf6 c4 g6 Nc3 d5 cxd5 Nxd5 e4 Nxc3 bxc3 Bg7 Nf3 c5 Be3 Qa5 Qd2 Bg4 Rb1 O-O", "Benoni Defence|d4 Nf6 c4 c5 d5 e6 Nc3 exd5 cxd5 d6 e4 g6 Nf3 Bg7 Be2 O-O O-O Re8", "Budapest Gambit|d4 Nf6 c4 e5 dxe5 Ng4 Bf4 Nc6 Nf3 Bb4 Nbd2 Qe7 a3 Ngxe5", "Dutch Defence|d4 f5 g3 Nf6 Bg2 e6 Nf3 Be7 O-O O-O c4 d6 Nc3 Qe8", "London System|d4 d5 Bf4 Nf6 e3 c5 c3 Nc6 Nd2 e6 Ngf3 Bd6 Bg3 O-O Bd3 b6", "Colle System|d4 d5 Nf3 Nf6 e3 e6 Bd3 c5 b3 Nc6 O-O Bd6 Bb2 O-O Nbd2 b6", "Trompowsky Attack|d4 Nf6 Bg5 Ne4 Bf4 c5 f3 Qa5 c3 Nf6 Nd2 cxd4 cxd4 Qb6", "Catalan Opening|d4 Nf6 c4 e6 g3 d5 Bg2 Be7 Nf3 O-O O-O dxc4 Qc2 a6 Qxc4 b5 Qc2 Bb7", "Zukertort Opening|d4 d5 Nf3 Nf6 c4 e6 Nc3 Be7 Bg5 h6 Bh4 O-O e3 Ne4", "English Opening|c4 e5 Nc3 Nf6 Nf3 Nc6 g3 d5 cxd5 Nxd5 Bg2 Nb6 O-O Be7 d3 O-O", "English Opening: Symmetrical|c4 c5 Nf3 Nf6 Nc3 Nc6 g3 g6 Bg2 Bg7 O-O O-O d4 cxd4 Nxd4 Nxd4 Qxd4 d6", "Reti Opening|Nf3 d5 c4 e6 g3 Nf6 Bg2 Be7 O-O O-O b3 c5 Bb2 Nc6", "King's Indian Attack|Nf3 d5 g3 Nf6 Bg2 c6 O-O Bg4 d3 Nbd7 Nbd2 e5 e4 Bd6", "Bird's Opening|f4 d5 Nf3 Nf6 e3 g6 Be2 Bg7 O-O O-O d3 c5"];
+const BKM={};for(const ln of BOOK){const[n,l]=ln.split("|"),t=l.split(" ");for(let k=1;k<=t.length;k++){const key=t.slice(0,k).join(" ");if(!BKM[key])BKM[key]=n;else if(BKM[key]!=n)BKM[key]="~"}}
+const sanKey=(hs,n)=>hs.slice(0,n).map(x=>x.replace(/[+#]/g,"")).join(" ");
 function renderPanel(){
   const p=$("#panel");p.textContent="";const mc=myCol(),ds=dState(),c=cur(),t=total();
   const st=G.an?"Game analysis":G.res||((mc?(mc==S.t?"Your move":"Opponent’s move"):(S.t=="w"?"White to move":"Black to move"))+(inCheck(S)?" — check!":""));
@@ -291,7 +311,7 @@ function renderPanel(){
   const hs=G.h?G.h.split("|"):[];
   if(hs.length){const m=el("div","moves");let curEl=null;
     const mk=i=>{const s=el("span","mv"+(i+1==c?" cur":""),i<hs.length?hs[i]:"");s.onclick=()=>{vp=(G.an||i+1<t)?i+1:null;sel=-1;render()};
-      if(AN&&AN.cls[i]){const k=CL[AN.cls[i]],b=el("b","sym",k[0]);b.style.color=k[1];s.appendChild(b)}if(i+1==c)curEl=s;return s};
+      if(AN&&AN.cls[i]){const b=el("span");b.innerHTML=icn(AN.cls[i]);s.appendChild(b.firstChild)}if(i+1==c)curEl=s;return s};
     for(let i=0;i<hs.length;i+=2){m.appendChild(el("span","",(i/2+1)+"."));m.appendChild(mk(i));if(i+1<hs.length)m.appendChild(mk(i+1));else m.appendChild(el("span",""))}
     p.appendChild(m);if(curEl)m.scrollTop=curEl.offsetTop-m.clientHeight/2;else m.scrollTop=m.scrollHeight}
   if(G.an)anPanel(p,c);
@@ -306,7 +326,7 @@ function renderPanel(){
   if(G.res&&G.mv&&!G.an)act.appendChild(btn("Analyze game",()=>openAnalysis({mv:G.mv,h:G.h,wn:G.wn,bn:G.bn,res:G.res,win:G.win,mate:G.mate,flip:mc=="b"})));
   if(G.res||!mc)act.appendChild(btn(G.res?"Back to lobby":"Stop watching",leave));
   p.appendChild(act);
-  if(!G.an){p.appendChild(el("p","hint","Move: tap a piece and then its square, or drag it. Premoves: while the opponent thinks, queue several moves — they turn burgundy; Esc cancels. ←/→ browse moves."));
+  if(!G.an){p.appendChild(el("p","hint","Move: tap a piece and then its square, or drag it (on a phone: hold the piece for a moment, then drag — swiping the board scrolls the page). Premoves: while the opponent thinks, queue several moves — they turn burgundy; Esc cancels. ←/→ browse moves."));
     p.appendChild(el("p","hint","Arrows: right mouse button — green, Shift — red, Ctrl — blue, Ctrl+Shift — yellow; right-click a square to highlight it (phone: press and hold, then drag)."))}
   const mi=$("#mini");mi.textContent="";mi.appendChild(el("span","",st));
   if(!G.local&&!G.an){const sp=el("span");const k=c2=>{const b=el("b","ck");b.dataset.ck=c2;return b};sp.append("W ",k("w")," · B ",k("b"));mi.appendChild(sp)}
@@ -350,24 +370,36 @@ function startAn(){const id=++wid;anId=id;AN=null;anProg=0;
   wcb[id]=d=>{if(!G||!G.an||anId!=id)return;if(d.t=="p"){anProg=d.i;renderPanel()}else if(d.t=="done"){delete wcb[id];finishAn(d);render()}};
   worker().postMessage({t:"an",id,mv:G.mv.split("|"),depth:4})}
 const wp=c=>50+50*(2/(1+Math.exp(-.00368208*c))-1);
-function finishAn(d){const n=HM.length,cls=[],ac={w:[],b:[]},cnt={w:{},b:{}};
-  for(let i=0;i<n;i++){const col=i%2?"b":"w",sg=col=="w"?1:-1,loss=Math.max(0,wp(d.ev[i]*sg)-wp(d.ev[i+1]*sg)),m=HM[i],b=d.best[i];
-    const ok=b&&b.f==m.f&&b.t==m.t&&(b.pr||"")==(m.pr||"");
-    const k=ok?"best":loss<=2?"excellent":loss<=5?"good":loss<=10?"inaccuracy":loss<=20?"mistake":"blunder";
-    cls.push(k);cnt[col][k]=(cnt[col][k]||0)+1;ac[col].push(Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669)))}
-  const av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;AN={ev:d.ev,best:d.best,cls,cnt,acc:{w:av(ac.w),b:av(ac.b)}}}
+function isSac(s0,mv,n){const u=s0.b[mv.f].toUpperCase();if(u=="P"||u=="K")return false;
+  const av=x=>PV[x.toUpperCase()]||100,val=PV[u],cap=s0.b[mv.t]?av(s0.b[mv.t]):0;if(val-cap<2)return false;
+  const att=pseudo(n).filter(m=>m.t==mv.t).map(m=>av(n.b[m.f]));if(!att.length)return false;
+  const b2=n.b.slice();b2[mv.t]=s0.t=="w"?"p":"P";const def=pseudo({b:b2,t:s0.t,cas:"",ep:-1}).some(m=>m.t==mv.t);
+  return Math.min(...att)<val||!def}
+function finishAn(d){const n=HM.length,cls=[],ac={w:[],b:[]},cnt={w:{},b:{}},hs=G.h?G.h.split("|"):[];let inBook=true,open="";
+  for(let i=0;i<n;i++){const col=i%2?"b":"w",sg=col=="w"?1:-1,wb=wp(d.ev[i]*sg),wa=wp(d.ev[i+1]*sg),loss=Math.max(0,wb-wa),m=HM[i],b=d.best[i];
+    const ok=b&&b.f==m.f&&b.t==m.t&&(b.pr||"")==(m.pr||"");let k;
+    const bn=inBook&&BKM[sanKey(hs,i+1)];if(bn){k="book";open=bn}else inBook=false;
+    if(!k){const gap=d.v2[i]==null?0:wb-wp(d.v2[i]);
+      if(loss<=2&&wa>=40&&wb<92&&isSac(H[i],m,H[i+1]))k="brilliant";
+      else if(ok&&gap>=12&&wb>=20)k="great";
+      else if(ok)k="best";
+      else k=loss<=2?"excellent":loss<=5?"good":loss<=10?"inaccuracy":loss<=15?"bad":loss<=25?"mistake":"blunder"}
+    cls.push(k);cnt[col][k]=(cnt[col][k]||0)+1;
+    ac[col].push(k=="book"?100:Math.max(0,Math.min(100,103.1668*Math.exp(-.04354*loss)-3.1669)))}
+  const av=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:0;AN={ev:d.ev,best:d.best,cls,cnt,acc:{w:av(ac.w),b:av(ac.b)},open,bk:cls.map((c,i)=>c=="book"?BKM[sanKey(hs,i+1)]:"")}}
 const evTxt=v=>Math.abs(v)>90000?(v>0?"+M":"−M"):(v>0?"+":v<0?"−":"")+Math.abs(v/100).toFixed(1);
 function anPanel(p,c){
   const eb=$("#evb");eb.hidden=!AN;
   if(!AN){p.appendChild(el("p","hint","Coach is analysing… "+anProg+"/"+(total()+1)));return}
   eb.textContent="";const f=el("div","evf");f.style.width=wp(AN.ev[c])+"%";eb.appendChild(f);eb.appendChild(el("span","evt",evTxt(AN.ev[c])));
-  const box=el("div","coach");
-  if(c>0){const i=c-1,k=AN.cls[i],cl=CL[k],sn=G.h.split("|")[i],h=el("div","cm");const b=el("b","sym",cl[0]);b.style.background=cl[1];h.append(b,el("span","",sn+" is "+({best:"the best move",excellent:"excellent",good:"a good move",inaccuracy:"an inaccuracy",mistake:"a mistake",blunder:"a blunder"})[k]));box.appendChild(h);
-    if(k!="best"&&AN.best[i]){const bm=legal(H[i]).find(x=>x.f==AN.best[i].f&&x.t==AN.best[i].t&&(x.pr||"")==(AN.best[i].pr||""));if(bm)box.appendChild(el("p","hint","Best was "+san(H[i],bm,apply(H[i],bm))))}}
+  const box=el("div","coach"),PH={brilliant:"is brilliant — a sacrifice that pays off",great:"is the only good move here",best:"is the best move",excellent:"is an excellent move",good:"is a good move",book:"is a book move",inaccuracy:"is an inaccuracy",bad:"is a bad move",mistake:"is a mistake",blunder:"is a blunder"};
+  if(c>0){const i=c-1,k=AN.cls[i],sn=G.h.split("|")[i],h=el("div","cm"),ib=el("span","big");ib.innerHTML=badgeSvg(k);h.append(ib,el("span","",sn+" "+PH[k]));box.appendChild(h);
+    if(k=="book"&&AN.bk[i]&&AN.bk[i]!="~")box.appendChild(el("p","hint",AN.bk[i]));
+    if(["inaccuracy","bad","mistake","blunder"].includes(k)&&AN.best[i]){const bm=legal(H[i]).find(x=>x.f==AN.best[i].f&&x.t==AN.best[i].t&&(x.pr||"")==(AN.best[i].pr||""));if(bm)box.appendChild(el("p","hint","Best was "+san(H[i],bm,apply(H[i],bm))))}}
   else box.appendChild(el("p","hint","Use ◀ ▶ to step through the game. The coach rates every move."));
   p.appendChild(box);
   const sm=el("div","acc");for(const col of["w","b"]){const d=el("div","ac");d.appendChild(el("b","",G[col+"n"]));d.appendChild(el("span","big",AN.acc[col].toFixed(1)+"%"));
-    const l=el("div","hint");l.textContent=Object.keys(CL).filter(k=>AN.cnt[col][k]).map(k=>CL[k][0]+" "+AN.cnt[col][k]).join("  ");d.appendChild(l);sm.appendChild(d)}p.appendChild(sm);
+    const l=el("div");for(const k of Object.keys(CL))if(AN.cnt[col][k]){const x=el("span","cn");x.innerHTML=icn(k)+AN.cnt[col][k];l.appendChild(x)}d.appendChild(l);sm.appendChild(d)}p.appendChild(sm);
   const W_=300,Hh=60,n=AN.ev.length,pts=AN.ev.map((v,i)=>(i/(Math.max(1,n-1))*W_).toFixed(1)+","+(Hh-wp(v)/100*Hh).toFixed(1)).join(" ");
   const g=document.createElementNS("http://www.w3.org/2000/svg","svg");g.setAttribute("viewBox","0 0 "+W_+" "+Hh);g.setAttribute("class","graph");
   g.innerHTML=`<rect width="${W_}" height="${Hh}" fill="#2b2e33"/><polygon points="0,${Hh} ${pts} ${W_},${Hh}" fill="#e8e6df"/><line x1="0" x2="${W_}" y1="${Hh/2}" y2="${Hh/2}" stroke="#777" stroke-width=".5"/><line x1="${c/Math.max(1,n-1)*W_}" x2="${c/Math.max(1,n-1)*W_}" y1="0" y2="${Hh}" stroke="#e8c46a" stroke-width="1.5"/>`;
@@ -383,7 +415,7 @@ function arrowSvg(a,op){const col=AC[a.c]||a.c,[x1,y1]=ctr(a.f),[x2,y2]=ctr(a.t)
   return`<g opacity="${op}"><path d="M${pts.map(p=>p[0].toFixed(3)+" "+p[1].toFixed(3)).join(" L")}" fill="none" stroke="${col}" stroke-width=".17" stroke-linejoin="round" stroke-linecap="round"/><polygon fill="${col}" points="${x2},${y2} ${bx-uy*hw},${by+ux*hw} ${bx+uy*hw},${by-ux*hw}"/></g>`}
 function drawArrows(){
   const s=$("#ar");if(!s)return;let h="";const all=arrows.slice();
-  if(G&&G.an&&AN&&cur()>0){const i=cur()-1;if(AN.cls[i]!="best"&&AN.best[i])all.push({f:AN.best[i].f,t:AN.best[i].t,c:"g"})}
+  if(G&&G.an&&AN&&cur()>0){const i=cur()-1;if(["inaccuracy","bad","mistake","blunder"].includes(AN.cls[i])&&AN.best[i])all.push({f:AN.best[i].f,t:AN.best[i].t,c:"g"})}
   for(const a of all.filter(a=>a.f==a.t))h+=arrowSvg(a,.7);for(const a of all.filter(a=>a.f!=a.t))h+=arrowSvg(a,.72);s.innerHTML=h}
 function sqAt(e){const r=$("#board").getBoundingClientRect(),vc=Math.floor((e.clientX-r.left)/r.width*8),vr=Math.floor((e.clientY-r.top)/r.height*8);
   if(vc<0||vc>7||vr<0||vr>7)return -1;return curFl?(7-vr)*8+(7-vc):vr*8+vc}
@@ -395,19 +427,23 @@ function toggleArrow(f,t,c){const k=arrows.findIndex(a=>a.f==f&&a.t==t);if(k>=0)
 /* drag & drop pieces */
 $("#board").addEventListener("pointerdown",e=>{
   if(e.button!==0||arrowMode||!live())return;const i=sqAt(e);if(i<0)return;const mc=myCol(),vs=mc==S.t?S:vState(),p=vs.b[i];
-  if(!p||isW(p)!=(mc=="w")||(mc==S.t&&!L.some(x=>x.f==i)))return;dg={i,x:e.clientX,y:e.clientY,on:false,p}});
+  if(!p||isW(p)!=(mc=="w")||(mc==S.t&&!L.some(x=>x.f==i)))return;
+  dg={i,x:e.clientX,y:e.clientY,on:false,p,touch:e.pointerType=="touch",armed:e.pointerType!="touch",tm:0};
+  if(dg.touch){const d=dg;d.tm=setTimeout(()=>{if(dg===d){d.armed=true;try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}}},170)}});
 addEventListener("pointermove",e=>{if(!dg)return;
-  if(!dg.on){if(arrowMode||Math.hypot(e.clientX-dg.x,e.clientY-dg.y)<7)return;dg.on=true;sel=dg.i;const cells=render(),sz=$("#board").getBoundingClientRect().width/8;
+  const mv=Math.hypot(e.clientX-dg.x,e.clientY-dg.y);
+  if(!dg.armed){if(mv>8){clearTimeout(dg.tm);dg=null}return}
+  if(!dg.on){if(arrowMode||mv<(dg.touch?4:7))return;dg.on=true;sel=dg.i;const cells=render(),sz=$("#board").getBoundingClientRect().width/8;
     if(cells[dg.i])cells[dg.i].classList.add("ghosted");ghost=el("div","ghost");ghost.style.width=ghost.style.height=sz+"px";ghost.innerHTML=pieceHtml(dg.p);document.body.appendChild(ghost)}
   if(ghost){const sz=parseFloat(ghost.style.width);ghost.style.left=e.clientX-sz/2+"px";ghost.style.top=e.clientY-sz/2+"px"}});
-function endDrag(e,cancel){if(!dg)return;const d=dg;dg=null;if(!d.on)return;if(ghost){ghost.remove();ghost=null}noClickUntil=Date.now()+80;
+function endDrag(e,cancel){if(!dg)return;const d=dg;clearTimeout(d.tm);dg=null;if(!d.on)return;if(ghost){ghost.remove();ghost=null}noClickUntil=Date.now()+80;
   const t=cancel?-1:sqAt(e);if(t>=0&&t!=d.i&&attempt(d.i,t,true)){sel=-1;render();return}sel=t==d.i?d.i:-1;render()}
 addEventListener("pointerup",e=>endDrag(e,false));addEventListener("pointercancel",e=>endDrag(e,true));
 /* phones: press and hold a square, then drag to another one to draw an arrow */
 {let tm=0,from=-1,x0=0,y0=0;const bd=$("#board");
  bd.addEventListener("touchstart",e=>{if(e.touches.length!=1)return;const t=e.touches[0];arrowMode=false;x0=t.clientX;y0=t.clientY;from=sqAt(t);clearTimeout(tm);
-   tm=setTimeout(()=>{if(dg&&dg.on)return;dg=null;arrowMode=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},450)},{passive:true});
- bd.addEventListener("touchmove",e=>{const t=e.touches[0];if(arrowMode){e.preventDefault();return}if(Math.hypot(t.clientX-x0,t.clientY-y0)>10)clearTimeout(tm)},{passive:false});
+   tm=setTimeout(()=>{if(dg&&dg.armed&&from>=0)return;dg=null;arrowMode=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},450)},{passive:true});
+ bd.addEventListener("touchmove",e=>{const t=e.touches[0];if(arrowMode||(dg&&dg.armed&&e.cancelable)){e.preventDefault();return}if(Math.hypot(t.clientX-x0,t.clientY-y0)>10)clearTimeout(tm)},{passive:false});
  bd.addEventListener("touchend",e=>{clearTimeout(tm);if(!arrowMode)return;e.preventDefault();arrowMode=false;const to=sqAt(e.changedTouches[0]);if(from>=0&&to>=0)toggleArrow(from,to,"g")},{passive:false});
  bd.addEventListener("touchcancel",()=>{clearTimeout(tm);arrowMode=false})}
 addEventListener("keydown",e=>{if(!G||!gv||!$("#modal").hidden||/INPUT|SELECT|TEXTAREA/.test((e.target||{}).tagName||""))return;
