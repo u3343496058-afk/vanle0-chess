@@ -28,7 +28,7 @@ function q(s,a,b,d){
     const x=-q(n,-b,-a,d-1);if(x>=b)return x;if(x>a)a=x}
   return a}
 function search(s,d,a,b,ply){
-  if(d<=0)return q(s,a,b,4);
+  if(d<=0){if(ply<14&&inCheck(s))d=1;else return q(s,a,b,4)}
   nodes++;if(!(nodes&2047)&&stop&&Date.now()>stop)throw 0;
   let any=false;const chk=inCheck(s);
   for(const m of order(s,pseudo(s))){
@@ -53,7 +53,7 @@ function pos(list){let s=initState();const out=[s];for(const x of list){const[f,
 onmessage=e=>{const d=e.data;
   if(d.t=="move"){const l=LV[d.lv]||LV[3],r=best(JSON.parse(d.s),l.d,l.n,l.t);postMessage({t:"move",id:d.id,m:r.m&&{f:r.m.f,t:r.m.t,pr:r.m.pr||""}})}
   else if(d.t=="an"){const ps=pos(d.mv),ev_=[],bm=[],v2=[];
-    for(let i=0;i<ps.length;i++){const s=ps[i],r=best(s,d.depth||4,0,1500);const w=s.t=="w"?1:-1;
+    for(let i=0;i<ps.length;i++){const s=ps[i],r=best(s,d.depth||4,0,900);const w=s.t=="w"?1:-1;
       ev_.push(Math.max(-MATE,Math.min(MATE,r.v*w)));v2.push(r.v2==null?null:Math.max(-MATE,Math.min(MATE,r.v2)));bm.push(r.m&&{f:r.m.f,t:r.m.t,pr:r.m.pr||""});postMessage({t:"p",id:d.id,i:i+1,n:ps.length})}
     postMessage({t:"done",id:d.id,ev:ev_,best:bm,v2})}
 };

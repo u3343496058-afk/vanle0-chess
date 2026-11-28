@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s);
 function el(tag,cls,txt){const e=document.createElement(tag);if(cls)e.className=cls;if(txt!=null)e.textContent=txt;return e}
 function btn(txt,fn,g){const b=el("button","btn"+(g?" g":""),txt);b.type="button";b.onclick=fn;return b}
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-let ws=null,me=null,online=[],G=null,S=null,L=[],sel=-1,flip=false,arrows=[],lastH="",curFl=false,drag=-1,premoves=[],off=0,pend=[],gv=false,mode="login",photo="",topList=[],H=[],HM=[],hmv="",vp=null,skip="",animDone="",AN=null,LG=null,LPK={},prevN=0,TOUR=null;
+let ws=null,me=null,online=[],G=null,S=null,L=[],sel=-1,flip=false,arrows=[],lastH="",curFl=false,drag=-1,premoves=[],askResign=false,off=0,pend=[],gv=false,mode="login",photo="",topList=[],H=[],HM=[],hmv="",vp=null,skip="",animDone="",AN=null,LG=null,LPK={},prevN=0,TOUR=null;
 const tx=o=>{if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))};
 const now=()=>Date.now()+off;
 const myCol=()=>!G||!me?null:G.w==me.k?"w":G.b==me.k?"b":null;
@@ -190,6 +190,7 @@ function capt(ds,c){const n={};for(const p of ds.b)if(p&&isW(p)==(c=="w")){const
 const matV=(ds,c)=>ds.b.reduce((a,p)=>a+((p&&p.toUpperCase()!="K"&&isW(p)==(c=="w"))?PV[p.toUpperCase()]:0),0);
 /* ---------- premoves (several in a row, validated per piece) ---------- */
 function pmApply(s,p,mc){const b=s.b.slice(),pc=b[p.f],u=pc.toUpperCase();let cas=s.cas;b[p.t]=pc;b[p.f]="";
+  if(u=="P"&&(p.f&7)!=(p.t&7)&&!s.b[p.t]){const side=(p.f&~7)+(p.t&7);if(b[side]&&b[side].toUpperCase()=="P"&&isW(b[side])!=(mc=="w"))b[side]=""}
   if(u=="P"&&((p.t>>3)==0||(p.t>>3)==7))b[p.t]=mc=="w"?"Q":"q";
   if(u=="K"&&Math.abs(p.t-p.f)==2){const row=p.f&~7;if(p.t>p.f){b[row+5]=b[row+7];b[row+7]=""}else{b[row+3]=b[row];b[row]=""}}
   for(const q of[p.f,p.t])if(CR[q])for(const ch of CR[q])cas=cas.replace(ch,"");
@@ -211,7 +212,7 @@ function pmDests(s,i,mc){const b=s.b,p=b[i],w=mc=="w";if(!p||isW(p)!=w)return[];
 const gtx=o=>G&&G.local&&!G.an?lsrv(o):tx(o);
 function setGame(g){
   const nw=!G||G.id!=g.id,wasRes=!nw&&!!G.res;
-  if(nw){gv=true;premoves=[];flip=false;pend=pend.filter(c=>c.tid);renderToast();closeModal();vp=null;AN=null;if(!g.local)LG=null;animDone=g.last||"";prevN=g.mv?g.mv.split("|").length:0}
+  if(nw){askResign=false;gv=true;premoves=[];flip=false;pend=pend.filter(c=>c.tid);renderToast();closeModal();vp=null;AN=null;if(!g.local)LG=null;animDone=g.last||"";prevN=g.mv?g.mv.split("|").length:0}
   const old=nw?null:G;
   if(g.h!==lastH){arrows=[];lastH=g.h}
   G=g;S=JSON.parse(g.s);buildH();L=g.res?[]:legal(S);sel=-1;
@@ -322,7 +323,9 @@ function renderPanel(){
     if(G.dr&&G.dr!=mc){p.appendChild(el("p","hint","Your opponent offers a draw."));act.appendChild(btn("Accept draw",()=>gtx({t:"draw",g:G.id})));act.appendChild(btn("Decline",()=>gtx({t:"drawno",g:G.id}),true))}
     else if(G.dr==mc)act.appendChild(el("span","hint","Draw offered…"));
     else act.appendChild(btn("Offer draw",()=>gtx({t:"draw",g:G.id}),true))}
-  if(mc&&!G.res)act.appendChild(btn("Resign",()=>{if(confirm("Resign this game?"))gtx({t:"resign",g:G.id})},true));
+  if(mc&&!G.res){
+    if(askResign){act.appendChild(el("span","hint","Resign this game?"));act.appendChild(btn("Yes, resign",()=>{askResign=false;gtx({t:"resign",g:G.id})}));act.appendChild(btn("Cancel",()=>{askResign=false;renderPanel()},true))}
+    else act.appendChild(btn("Resign",()=>{askResign=true;renderPanel();setTimeout(()=>{if(askResign){askResign=false;if(G)renderPanel()}},6000)},true))}
   if(G.res&&G.mv&&!G.an)act.appendChild(btn("Analyze game",()=>openAnalysis({mv:G.mv,h:G.h,wn:G.wn,bn:G.bn,res:G.res,win:G.win,mate:G.mate,flip:mc=="b"})));
   if(G.res||!mc)act.appendChild(btn(G.res?"Back to lobby":"Stop watching",leave));
   p.appendChild(act);
@@ -342,7 +345,7 @@ setInterval(tick,100);
 /* ---------- computer opponents (local, in a Web Worker) ---------- */
 const BOTS=[null,{n:"Rookie",r:400},{n:"Casual",r:800},{n:"Club player",r:1200},{n:"Expert",r:1600},{n:"Master",r:2000}];
 let W=null,wid=0,wcb={};
-function worker(){if(!W){W=new Worker("bot.js");W.onmessage=e=>{const cb=wcb[e.data.id];if(cb)cb(e.data)}}return W}
+function worker(){if(!W){W=new Worker("bot.js?v=23");W.onmessage=e=>{const cb=wcb[e.data.id];if(cb)cb(e.data)}}return W}
 function startBot(lv,col){
   const c=col=="r"?(Math.random()<.5?"w":"b"):col,bk="bot:"+lv,bn="Bot "+BOTS[lv].n;
   const g={id:"L"+Date.now(),local:1,bot:lv,s:JSON.stringify(initState()),h:"",mv:"",w:c=="w"?me.k:bk,b:c=="w"?bk:me.k,wn:c=="w"?me.nick:bn,bn:c=="w"?bn:me.nick,wt:0,bt:0,inc:0,ts:Date.now(),res:"",last:"",mate:"",win:"",dr:"",rd:null,hm:0};
@@ -370,17 +373,20 @@ function startAn(){const id=++wid;anId=id;AN=null;anProg=0;
   wcb[id]=d=>{if(!G||!G.an||anId!=id)return;if(d.t=="p"){anProg=d.i;renderPanel()}else if(d.t=="done"){delete wcb[id];finishAn(d);render()}};
   worker().postMessage({t:"an",id,mv:G.mv.split("|"),depth:4})}
 const wp=c=>50+50*(2/(1+Math.exp(-.00368208*c))-1);
-function isSac(s0,mv,n){const u=s0.b[mv.f].toUpperCase();if(u=="P"||u=="K")return false;
-  const av=x=>PV[x.toUpperCase()]||100,val=PV[u],cap=s0.b[mv.t]?av(s0.b[mv.t]):0;if(val-cap<2)return false;
-  const att=pseudo(n).filter(m=>m.t==mv.t).map(m=>av(n.b[m.f]));if(!att.length)return false;
-  const b2=n.b.slice();b2[mv.t]=s0.t=="w"?"p":"P";const def=pseudo({b:b2,t:s0.t,cas:"",ep:-1}).some(m=>m.t==mv.t);
-  return Math.min(...att)<val||!def}
+/* biggest material that the side to move in n can win by a capture that really costs col (any piece of col left en prise) */
+function hang(n,col){const w=col=="w",av=x=>PV[x.toUpperCase()]||100;let best=0;
+  for(const m of legal(n)){const v=n.b[m.t];if(!v||isW(v)!=w||v.toUpperCase()=="P"||v.toUpperCase()=="K")continue;
+    const b2=n.b.slice();b2[m.t]=w?"p":"P";const def=pseudo({b:b2,t:col,cas:"",ep:-1}).some(x=>x.t==m.t);
+    best=Math.max(best,PV[v.toUpperCase()]-(def?av(n.b[m.f]):0))}
+  return best}
+/* a sacrifice: after the move the mover leaves material en prise (the moved piece or any other) that is not covered by an equal trade */
+function isSac(s0,mv,n){if(!legal(n).length)return false;const cap=s0.b[mv.t]?PV[s0.b[mv.t].toUpperCase()]||0:0;return hang(n,s0.t)-cap>=2}
 function finishAn(d){const n=HM.length,cls=[],ac={w:[],b:[]},cnt={w:{},b:{}},hs=G.h?G.h.split("|"):[];let inBook=true,open="";
   for(let i=0;i<n;i++){const col=i%2?"b":"w",sg=col=="w"?1:-1,wb=wp(d.ev[i]*sg),wa=wp(d.ev[i+1]*sg),loss=Math.max(0,wb-wa),m=HM[i],b=d.best[i];
     const ok=b&&b.f==m.f&&b.t==m.t&&(b.pr||"")==(m.pr||"");let k;
     const bn=inBook&&BKM[sanKey(hs,i+1)];if(bn){k="book";open=bn}else inBook=false;
     if(!k){const gap=d.v2[i]==null?0:wb-wp(d.v2[i]);
-      if(loss<=2&&wa>=40&&wb<92&&isSac(H[i],m,H[i+1]))k="brilliant";
+      if((ok||loss<=2)&&wa>=40&&matV(H[i],col)-matV(H[i],col=="w"?"b":"w")<=4&&isSac(H[i],m,H[i+1]))k="brilliant";
       else if(ok&&gap>=12&&wb>=20)k="great";
       else if(ok)k="best";
       else k=loss<=2?"excellent":loss<=5?"good":loss<=10?"inaccuracy":loss<=15?"bad":loss<=25?"mistake":"blunder"}
@@ -416,7 +422,9 @@ function arrowSvg(a,op){const col=AC[a.c]||a.c,[x1,y1]=ctr(a.f),[x2,y2]=ctr(a.t)
 function drawArrows(){
   const s=$("#ar");if(!s)return;let h="";const all=arrows.slice();
   if(G&&G.an&&AN&&cur()>0){const i=cur()-1;if(["inaccuracy","bad","mistake","blunder"].includes(AN.cls[i])&&AN.best[i])all.push({f:AN.best[i].f,t:AN.best[i].t,c:"g"})}
-  for(const a of all.filter(a=>a.f==a.t))h+=arrowSvg(a,.7);for(const a of all.filter(a=>a.f!=a.t))h+=arrowSvg(a,.72);s.innerHTML=h}
+  lastCells.forEach(c=>{if(c)c.querySelectorAll(".uh").forEach(x=>x.remove())});
+  for(const a of all.filter(a=>a.f==a.t)){const c=lastCells[a.f];if(c){const u=el("span","hl uh");u.style.background=AC[a.c]||a.c;c.prepend(u)}}
+  for(const a of all.filter(a=>a.f!=a.t))h+=arrowSvg(a,.72);s.innerHTML=h}
 function sqAt(e){const r=$("#board").getBoundingClientRect(),vc=Math.floor((e.clientX-r.left)/r.width*8),vr=Math.floor((e.clientY-r.top)/r.height*8);
   if(vc<0||vc>7||vr<0||vr>7)return -1;return curFl?(7-vr)*8+(7-vc):vr*8+vc}
 let arrowMode=false,rdrag=-1,dg=null,ghost=null;
@@ -426,10 +434,10 @@ addEventListener("mouseup",e=>{if(e.button!=2||rdrag<0)return;const t=sqAt(e),f=
 function toggleArrow(f,t,c){const k=arrows.findIndex(a=>a.f==f&&a.t==t);if(k>=0){const same=arrows[k].c==c;arrows.splice(k,1);if(!same)arrows.push({f,t,c})}else arrows.push({f,t,c});drawArrows()}
 /* drag & drop pieces */
 $("#board").addEventListener("pointerdown",e=>{
-  if(e.button!==0||arrowMode||!live())return;const i=sqAt(e);if(i<0)return;const mc=myCol(),vs=mc==S.t?S:vState(),p=vs.b[i];
+  if(e.button!==0||!e.isPrimary||arrowMode||!live())return;const i=sqAt(e);if(i<0)return;const mc=myCol(),vs=mc==S.t?S:vState(),p=vs.b[i];
   if(!p||isW(p)!=(mc=="w")||(mc==S.t&&!L.some(x=>x.f==i)))return;
   dg={i,x:e.clientX,y:e.clientY,on:false,p,touch:e.pointerType=="touch",armed:e.pointerType!="touch",tm:0};
-  if(dg.touch){const d=dg;d.tm=setTimeout(()=>{if(dg===d){d.armed=true;try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}}},170)}});
+  if(dg.touch){const d=dg;d.tm=setTimeout(()=>{if(dg===d){d.armed=true;try{navigator.vibrate&&navigator.vibrate(10)}catch(_){}}},380)}});
 addEventListener("pointermove",e=>{if(!dg)return;
   const mv=Math.hypot(e.clientX-dg.x,e.clientY-dg.y);
   if(!dg.armed){if(mv>8){clearTimeout(dg.tm);dg=null}return}
@@ -442,7 +450,7 @@ addEventListener("pointerup",e=>endDrag(e,false));addEventListener("pointercance
 /* phones: press and hold a square, then drag to another one to draw an arrow */
 {let tm=0,from=-1,x0=0,y0=0;const bd=$("#board");
  bd.addEventListener("touchstart",e=>{if(e.touches.length!=1)return;const t=e.touches[0];arrowMode=false;x0=t.clientX;y0=t.clientY;from=sqAt(t);clearTimeout(tm);
-   tm=setTimeout(()=>{if(dg&&dg.armed&&from>=0)return;dg=null;arrowMode=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},450)},{passive:true});
+   tm=setTimeout(()=>{if(dg&&dg.armed&&from>=0)return;dg=null;arrowMode=true;try{navigator.vibrate&&navigator.vibrate(15)}catch(_){}},520)},{passive:true});
  bd.addEventListener("touchmove",e=>{const t=e.touches[0];if(arrowMode||(dg&&dg.armed&&e.cancelable)){e.preventDefault();return}if(Math.hypot(t.clientX-x0,t.clientY-y0)>10)clearTimeout(tm)},{passive:false});
  bd.addEventListener("touchend",e=>{clearTimeout(tm);if(!arrowMode)return;e.preventDefault();arrowMode=false;const to=sqAt(e.changedTouches[0]);if(from>=0&&to>=0)toggleArrow(from,to,"g")},{passive:false});
  bd.addEventListener("touchcancel",()=>{clearTimeout(tm);arrowMode=false})}

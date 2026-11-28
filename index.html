@@ -124,7 +124,7 @@ header>*{min-width:0}
 .av{flex:none}
 @media(max-width:420px){#me{gap:6px;max-width:68%}#me .btn{padding:8px 9px;font-size:14px}}
 .pl{min-width:0}.pn{min-width:0;flex:1}.pn .nick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#board{touch-action:pan-y}
+#board,#board *{touch-action:pan-y}
 .sq.ghosted i{opacity:.28}
 .ghost{position:fixed;z-index:70;pointer-events:none;transform:scale(1.12);filter:drop-shadow(0 6px 8px rgba(0,0,0,.45))}
 .caps{display:flex;align-items:center;min-height:18px;flex-wrap:wrap}
@@ -166,7 +166,7 @@ header>*{min-width:0}
 </div>
 </div>
 <div id="modal" hidden></div><div id="toast"></div><div id="flash" hidden></div>
-<script src="engine.js"></script>
+<script src="engine.js?v=23"></script>
 <script>
 "use strict";
 /* ---------- assets ---------- */
@@ -181,6 +181,6 @@ const ICON_LOSE='<svg viewBox="0 0 24 24"><path d="M5.5 3h2v18h-2z"/><path d="M7
 const ICON_WIN='<svg viewBox="0 0 24 24"><path d="M4 18L2.5 8l5 4L12 5l4.5 7 5-4L20 18z"/><rect x="4" y="19" width="16" height="2.5" rx="1"/></svg>';
 
 </script>
-<script src="app.js"></script>
+<script src="app.js?v=23"></script>
 </body>
 </html>
