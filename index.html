@@ -187,23 +187,32 @@ body.an .wrap{padding-top:8px}
 body.an .boardbox{--bs:max(260px,min(92vw,640px,calc(100dvh - 350px)))}
 body.an #coachbar{padding:8px;margin-bottom:8px}
 @media(max-width:560px){.cimg{width:74px;height:84px}.bubble{font-size:14px;padding:8px 10px;min-height:3em}}
-@media(min-width:900px){
- body.an .game{--bs:max(300px,min(640px,calc(100dvh - 190px)));grid-template-columns:var(--bs) minmax(300px,1fr);grid-template-rows:auto auto auto 1fr;column-gap:20px;row-gap:8px;align-items:start}
- body.an .boardbox{display:contents}
- body.an .bwrap{grid-column:1;grid-row:1;width:var(--bs)}
- body.an #evb{grid-column:1;grid-row:2;margin-top:0;width:var(--bs)}
- body.an #anav{grid-column:1;grid-row:3;margin-top:0;width:var(--bs)}
- body.an #coachbar{grid-column:2;grid-row:1;margin:0}
- body.an #panel{grid-column:2;grid-row:2/5}
+/* analysis on a computer: big board on the left, everything else visible on the right without page scrolling */
+@media(min-width:900px),(orientation:landscape) and (max-height:620px){
+ body.an .wrap{max-width:1560px}
+ body.an .game{--bs:max(300px,min(900px,calc(100dvh - 178px),calc(100vw - 540px)));grid-template-columns:var(--bs) minmax(380px,1fr);column-gap:24px;align-items:stretch}
+ body.an .boardbox{width:var(--bs)}
+ body.an .bwrap,body.an #evb,body.an #anav{width:var(--bs)}
+ body.an #panel{contain:size;min-height:0;overflow:hidden;display:flex;flex-direction:column;gap:10px;padding:14px}
+ body.an #panel>*{flex:none;order:5}
+ body.an #panel>.coachwrap{order:1}
+ body.an #panel>.status{order:2}
+ body.an #panel>.hint{order:3}
+ body.an #panel>.pl{order:4}
+ body.an #panel>.acc{order:5}
+ body.an #panel>.graph{order:6;height:70px}
+ body.an #panel>.coach{order:7}
+ body.an #panel>.moves{order:8;flex:1 1 0;min-height:90px;max-height:none;grid-template-columns:repeat(2,2.2em 1fr 1fr);align-content:start;font-size:16px}
+ body.an #panel>.row{order:9}
+ body.an .cimg{width:104px;height:118px}
+ body.an .bubble{font-size:16px}
 }
-@media(orientation:landscape) and (max-height:620px) and (max-width:899px){
- body.an .game{--bs:max(200px,calc(100dvh - 130px));grid-template-columns:var(--bs) minmax(220px,1fr);grid-template-rows:auto auto auto 1fr;column-gap:14px;row-gap:6px;align-items:start}
- body.an .boardbox{display:contents}
- body.an .bwrap{grid-column:1;grid-row:1;width:var(--bs)}
- body.an #evb{grid-column:1;grid-row:2;margin-top:0;width:var(--bs)}
- body.an #anav{grid-column:1;grid-row:3;margin-top:0;width:var(--bs)}
- body.an #coachbar{grid-column:2;grid-row:1;margin:0}
- body.an #panel{grid-column:2;grid-row:2/5}
+@media((min-width:900px),(orientation:landscape) and (max-height:620px)) and (max-height:820px){
+ body.an #panel>.pl{display:none}
+ body.an .cimg{width:84px;height:96px}
+}
+@media(orientation:landscape) and (max-height:620px){
+ body.an .game{--bs:max(200px,min(900px,calc(100dvh - 150px),calc(100vw - 420px)))}
 }
 </style>
 </head>

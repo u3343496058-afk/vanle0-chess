@@ -574,7 +574,11 @@ function coachCard(c){
   if(same){mood="idle";bub.textContent=full}else{let n=0;coachTm=setInterval(()=>{n+=3;bub.textContent=full.slice(0,n);if(n>=full.length)clearInterval(coachTm)},16)}
   im.classList.add(mood);side.append(nm,bub);d.append(im,side);
   const wrap=el("div","coachwrap");wrap.append(d,sw);return wrap}
-function drawCoachBar(c){const cb=$("#coachbar");cb.textContent="";cb.appendChild(coachCard(c))}
+const DESK=matchMedia("(min-width:900px),(orientation:landscape) and (max-height:620px)");
+DESK.addEventListener&&DESK.addEventListener("change",()=>{if(G&&G.an)render()});
+/* phone: the coach sits above the board; computer: at the top of the side panel */
+function drawCoachBar(c,p){const cb=$("#coachbar");cb.textContent="";
+  if(DESK.matches&&p){cb.hidden=true;p.insertBefore(coachCard(c),p.firstChild)}else{cb.hidden=false;cb.appendChild(coachCard(c))}}
 /* ---------- game analysis ---------- */
 let anId=0,anProg=0;
 function openAnalysis(r){const rp=replay(r.mv),g={id:"AN"+Date.now(),an:1,local:1,mv:r.mv,h:r.h,w:"~w",b:"~b",wn:r.wn,bn:r.bn,wt:0,bt:0,inc:0,ts:0,res:r.res,win:r.win,mate:r.mate,last:"",dr:"",rd:null,s:JSON.stringify(rp.H[rp.H.length-1])};
@@ -606,14 +610,14 @@ function finishAn(d){const n=HM.length,cls=[],ac={w:[],b:[]},cnt={w:{},b:{}},hs=
 const evTxt=v=>Math.abs(v)>90000?(v>0?"+M":"−M"):(v>0?"+":v<0?"−":"")+Math.abs(v/100).toFixed(1);
 function anPanel(p,c){
   const eb=$("#evb");eb.hidden=!AN;
-  if(!AN){drawCoachBar(0);p.appendChild(el("p","hint","Coach is analysing… "+anProg+"/"+(total()+1)));return}
+  if(!AN){drawCoachBar(0,p);p.appendChild(el("p","hint","Coach is analysing… "+anProg+"/"+(total()+1)));return}
   eb.textContent="";const f=el("div","evf");f.style.width=wp(AN.ev[c])+"%";eb.appendChild(f);eb.appendChild(el("span","evt",evTxt(AN.ev[c])));
   const box=el("div","coach"),PH={brilliant:"is brilliant — a sacrifice that pays off",great:"is the only good move here",best:"is the best move",excellent:"is an excellent move",good:"is a good move",book:"is a book move",inaccuracy:"is an inaccuracy",bad:"is a bad move",mistake:"is a mistake",blunder:"is a blunder"};
   if(c>0){const i=c-1,k=AN.cls[i],sn=G.h.split("|")[i],h=el("div","cm"),ib=el("span","big");ib.innerHTML=badgeSvg(k);h.append(ib,el("span","",sn+" "+PH[k]));box.appendChild(h);
     if(k=="book"&&AN.bk[i]&&AN.bk[i]!="~")box.appendChild(el("p","hint",AN.bk[i]));
     if(["inaccuracy","bad","mistake","blunder"].includes(k)&&AN.best[i]){const bm=legal(H[i]).find(x=>x.f==AN.best[i].f&&x.t==AN.best[i].t&&(x.pr||"")==(AN.best[i].pr||""));if(bm)box.appendChild(el("p","hint","Best was "+san(H[i],bm,apply(H[i],bm))))}}
   else box.appendChild(el("p","hint","Use ◀ ▶ to step through the game. The coach rates every move."));
-  drawCoachBar(c);p.appendChild(box);
+  drawCoachBar(c,p);p.appendChild(box);
   const sm=el("div","acc");for(const col of["w","b"]){const d=el("div","ac");d.appendChild(el("b","",G[col+"n"]));d.appendChild(el("span","big",AN.acc[col].toFixed(1)+"%"));
     const l=el("div");for(const k of Object.keys(CL))if(AN.cnt[col][k]){const x=el("span","cn");x.innerHTML=icn(k)+AN.cnt[col][k];l.appendChild(x)}d.appendChild(l);sm.appendChild(d)}p.appendChild(sm);
   const W_=300,Hh=60,n=AN.ev.length,pts=AN.ev.map((v,i)=>(i/(Math.max(1,n-1))*W_).toFixed(1)+","+(Hh-wp(v)/100*Hh).toFixed(1)).join(" ");

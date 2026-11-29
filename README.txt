@@ -42,3 +42,6 @@ Tournaments: no automatic rounds; challenge opponents from the tournament table 
 Server "resync" fixes the case when a game exists on the server but the page shows the lobby.
 Bot/analysis engine rewritten (transposition table, move ordering, null move, limited check extensions): ~20x faster at equal depth.
 Files: coach-*.png must be uploaded with the other files.
+
+--- 2.4.1 ---
+Computer: analysis layout rebuilt (large board, coach + accuracy + graph + notation all visible in the side panel, no page scroll). Phone layout unchanged.
