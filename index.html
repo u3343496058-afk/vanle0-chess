@@ -214,6 +214,20 @@ body.an #coachbar{padding:8px;margin-bottom:8px}
 @media(orientation:landscape) and (max-height:620px){
  body.an .game{--bs:max(200px,min(900px,calc(100dvh - 150px),calc(100vw - 420px)))}
 }
+@media(min-width:900px) and (min-height:621px){
+ body.an #panel{overflow-y:auto;overflow-x:hidden}
+ body.an #panel>.moves{flex:1 0 170px}
+ body.ansum .game{--bs:max(300px,min(560px,calc(100dvh - 190px),calc(100vw - 700px)));grid-template-columns:var(--bs) minmax(440px,1fr);column-gap:28px;align-items:start}
+ body.ansum #panel{contain:none;display:block;max-height:calc(100dvh - 100px);overflow-y:auto;overflow-x:hidden;padding:16px}
+}
+.sumwrap{display:flex;flex-direction:column;gap:12px}
+.sumpl{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sumpl .ac{padding:10px 12px}
+.sumwrap .graph{width:100%;height:auto;cursor:pointer;border-radius:8px;display:block}
+.sumwrap .moves{max-height:min(320px,34dvh);overflow:auto;font-size:16px;grid-template-columns:repeat(2,2.4em 1fr 1fr)}
+.prog{height:8px;background:#2b2e33;border-radius:6px;overflow:hidden}.prog>i{display:block;height:100%;background:var(--gold);transition:width .2s}
+.btn.cta{padding:14px 22px;font-size:18px;font-weight:700}
+.btn:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>

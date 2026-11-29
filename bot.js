@@ -90,4 +90,5 @@ onmessage=e=>{const d=e.data;
       ev_.push(Math.max(-MATE,Math.min(MATE,r.v*w)));bm.push(r.m&&{f:r.m.f,t:r.m.t,pr:r.m.pr||""});
       v2.push(r.v2==null?null:Math.max(-MATE,Math.min(MATE,r.v2)));postMessage({t:"p",id:d.id,i:i+1,n:ps.length})}
     postMessage({t:"done",id:d.id,ev:ev_,best:bm,v2})}
+  else if(d.t=="ev"){const s=JSON.parse(d.s),r=best(s,d.depth||8,0,d.ms||700,true);postMessage({t:"ev",id:d.id,v:Math.max(-MATE,Math.min(MATE,r.v*(s.t=="w"?1:-1))),m:r.m&&{f:r.m.f,t:r.m.t,pr:r.m.pr||""}})}
 };
