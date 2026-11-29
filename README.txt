@@ -33,3 +33,12 @@ Brilliant (!!) теперь засчитывается, когда игрок о
 подтверждение сдачи прямо в панели (без окна браузера); на телефоне прокрутка одним пальцем (фигуру берёт только долгое удержание).
 
 Coaches: coach-rarenta.png and coach-taszarenski.png are shown in the game analysis; pick a coach with the two buttons above the speech bubble.
+
+--- 2.4 (built on v4) ---
+Five coaches (Taszareński, Rarenta, Malinka, Angry Coach from Praga, Ostapov) with their own lines; pick once, saved on the account.
+Analysis fits the screen: board, coach and comment visible together; step buttons directly under the board.
+Premove promotion: the piece is chosen when the premove is queued.
+Tournaments: no automatic rounds; challenge opponents from the tournament table (unrated, points go to the table, 2 games per pair).
+Server "resync" fixes the case when a game exists on the server but the page shows the lobby.
+Bot/analysis engine rewritten (transposition table, move ordering, null move, limited check extensions): ~20x faster at equal depth.
+Files: coach-*.png must be uploaded with the other files.

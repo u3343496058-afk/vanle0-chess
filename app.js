@@ -34,7 +34,7 @@ function on(m){switch(m.t){
   case"coach":if(me)me.coach=m.c;ls.set("coach",m.c);if(G&&G.an)render();break;
   case"noauth":ls.del("tok");me=null;view();break;
   case"err":me?flash(m.m):authErr(m.m);break;
-  case"online":online=m.list;if(me){me=online.find(u=>u.k==me.k)||me;renderMe();if(!(G&&gv))renderLobby()}break;
+  case"online":online=m.list;if(me){const old=me.coach;me=online.find(u=>u.k==me.k)||me;if(old&&!me.coach)me.coach=old;renderMe();if(me.busy&&me.gid&&!(G&&G.id==me.gid))tx({t:"resync"});if(!(G&&gv))renderLobby()}break;
   case"game":off=m.now-Date.now();setGame(m.g);break;
   case"tour":TOUR=m.tour;if(me&&!(G&&gv))renderLobby();break;
   case"tinv":pend.push({id:m.id,tid:1,nick:m.nick,name:m.name});renderToast();break;
@@ -116,6 +116,7 @@ function renderToast(){
   const t=$("#toast");t.textContent="";
   pend.forEach(c=>{const d=el("div","card toastc");
     if(c.tid){d.appendChild(el("div","status",c.nick+" invites you to a tournament"));d.appendChild(el("p","hint","“"+c.name+"”"));const r=el("div","row");r.appendChild(btn("Join",()=>{tx({t:"tjoin",id:c.id});pend=pend.filter(x=>x!==c);renderToast()}));r.appendChild(btn("Decline",()=>{pend=pend.filter(x=>x!==c);renderToast()},true));d.appendChild(r);t.appendChild(d);return}d.appendChild(el("div","status",c.nick+" challenges you"));
+    if(c.tg)d.appendChild(el("p","hint","Tournament game “"+c.tg+"” · no rating change, points count."));
     d.appendChild(el("p","hint","You: "+c.theirs+" min · "+c.nick+": "+c.mine+" min"+(c.inc?" · +"+c.inc+" s per move":"")+" · you play "+(c.color=="r"?"a random colour":c.color=="w"?"Black":"White")));
     const r=el("div","row");r.appendChild(btn("Accept",()=>{tx({t:"accept",id:c.id});pend=pend.filter(x=>x!==c);renderToast()}));
     r.appendChild(btn("Decline",()=>{tx({t:"decline",id:c.id});pend=pend.filter(x=>x!==c);renderToast()},true));d.appendChild(r);t.appendChild(d)});
@@ -136,11 +137,11 @@ function ttable(rows){const t=el("div","tt");["#","Player","G","W","D","L","Pts"
   rows.forEach((r,i)=>{t.appendChild(el("span","",i+1));const n=el("span","nm");n.appendChild(avatar(r,20));n.appendChild(el("span","",r.nick+(r.k==me.k?" (you)":"")));t.appendChild(n);
     [r.g,r.w,r.d,r.l].forEach(x=>t.appendChild(el("span","",x)));t.appendChild(el("b","",r.p))});return t}
 function tourPanel(){const p=el("div","panel");p.style.marginTop="16px";const T=TOUR;
-  if(!T){p.appendChild(el("div","status","Tournament"));p.appendChild(el("p","hint","Round-robin with friends: win = 1 point, draw = 0.5, loss = 0. Ratings do not change."));
+  if(!T){p.appendChild(el("div","status","Tournament"));p.appendChild(el("p","hint","Play friends: win = 1 point, draw = 0.5, loss = 0. Tournament games do not change ratings."));
     p.appendChild(btn("Create a tournament",tourModal));const r=el("div","row"),i=el("input");i.placeholder="Tournament code";i.maxLength=8;i.autocapitalize="characters";
     r.append(i,btn("Join",()=>tx({t:"tjoin",id:i.value})));p.appendChild(r);return p}
   p.appendChild(el("div","status",T.name));
-  p.appendChild(el("p","hint","Code: "+T.id+" · "+T.mins+" min"+(T.inc?" + "+T.inc+" s":"")+" · "+(T.st=="lobby"?"waiting for players":T.st=="run"?"round "+T.rnd+" of "+T.total:"finished")));
+  p.appendChild(el("p","hint","Code: "+T.id+" · "+T.mins+" min"+(T.inc?" + "+T.inc+" s":"")+" · "+(T.st=="lobby"?"waiting for players":T.st=="run"?"in progress":"finished")));
   p.appendChild(ttable(T.table));
   if(T.st=="lobby"){
     if(T.host==me.k){const inn=new Set(T.table.map(x=>x.k)),free=online.filter(u=>!inn.has(u.k));
@@ -148,8 +149,15 @@ function tourPanel(){const p=el("div","panel");p.style.marginTop="16px";const T=
       else p.appendChild(el("p","hint","Nobody to invite right now. Friends can also join with the code above."));
       p.appendChild(btn("Start tournament",()=>tx({t:"tstart"})))}
     else p.appendChild(el("p","hint","Waiting for the host to start."))}
-  else if(T.st=="run"){T.cur.forEach(x=>{const r=el("div","pl");r.appendChild(el("span","",x.wn+" vs "+x.bn));r.appendChild(el("small","",x.r||(x.gid?"playing":"waiting")));p.appendChild(r)});
-    p.appendChild(el("p","hint","Your next game starts automatically when you and your opponent are free. An absent player forfeits after 2 minutes."))}
+  else if(T.st=="run"){
+    p.appendChild(el("p","hint","Challenge any player below. Each pair plays up to "+T.maxg+" games (one with each colour); the points go to the table."));
+    const list=el("div","plist");
+    T.table.filter(x=>x.k!=me.k).forEach(x=>{const n=T.pc[x.k<me.k?x.k+"|"+me.k:me.k+"|"+x.k]||0,o=online.find(u=>u.k==x.k),busy=!!(G&&!G.res&&myCol()),
+      row=el("div","pl");row.appendChild(avatar(x,32));const d=el("div","pn");d.appendChild(el("div","nick",x.nick));
+      d.appendChild(el("span","hint","played "+n+"/"+T.maxg+(o?(o.busy?" · in a game":" · online"):" · offline")));row.appendChild(d);
+      const b=btn("Challenge",()=>tx({t:"tchal",to:x.k}),true);if(n>=T.maxg||!o||o.busy||busy){b.disabled=true;b.style.opacity=".45"}row.appendChild(b);list.appendChild(row)});
+    p.appendChild(list);
+    if(T.host==me.k)p.appendChild(btn("Finish tournament",()=>tx({t:"tfinish"}),true))}
   else if(T.table[0])p.appendChild(el("p","status","Winner: "+T.table[0].nick));
   p.appendChild(btn(T.st=="done"?"Close":"Leave tournament",()=>tx({t:"tleave"}),true));return p}
 function tourModal(){const f=(l,v,t)=>{const d=el("div","fld");d.appendChild(el("label","",l));const i=el("input");i.type=t||"text";if(v!=null)i.value=v;if(t=="number"){i.min=0;i.step="any";i.inputMode="decimal"}d.appendChild(i);return[d,i]};
@@ -192,7 +200,7 @@ const matV=(ds,c)=>ds.b.reduce((a,p)=>a+((p&&p.toUpperCase()!="K"&&isW(p)==(c=="
 /* ---------- premoves (several in a row, validated per piece) ---------- */
 function pmApply(s,p,mc){const b=s.b.slice(),pc=b[p.f],u=pc.toUpperCase();let cas=s.cas;b[p.t]=pc;b[p.f]="";
   if(u=="P"&&(p.f&7)!=(p.t&7)&&!s.b[p.t]){const side=(p.f&~7)+(p.t&7);if(b[side]&&b[side].toUpperCase()=="P"&&isW(b[side])!=(mc=="w"))b[side]=""}
-  if(u=="P"&&((p.t>>3)==0||(p.t>>3)==7))b[p.t]=mc=="w"?"Q":"q";
+  if(u=="P"&&((p.t>>3)==0||(p.t>>3)==7)){const q=p.pr||"Q";b[p.t]=mc=="w"?q:q.toLowerCase()}
   if(u=="K"&&Math.abs(p.t-p.f)==2){const row=p.f&~7;if(p.t>p.f){b[row+5]=b[row+7];b[row+7]=""}else{b[row+3]=b[row];b[row]=""}}
   for(const q of[p.f,p.t])if(CR[q])for(const ch of CR[q])cas=cas.replace(ch,"");
   return{b,t:mc,cas,ep:-1}}
@@ -226,7 +234,7 @@ function setGame(g){
   prevN=n;
   if(g.res)premoves=[];
   else if(premoves.length&&myCol()==S.t){const pm=premoves.shift(),ms=L.filter(x=>x.f==pm.f&&x.t==pm.t);
-    if(ms.length){const m=ms.find(x=>x.pr=="Q")||ms[0];skip=pm.f+","+pm.t;setTimeout(()=>gtx({t:"move",g:g.id,f:m.f,to:m.t,pr:m.pr||""}),0)}else premoves=[]}
+    if(ms.length){const m=ms.find(x=>x.pr==(pm.pr||"Q"))||ms[0];skip=pm.f+","+pm.t;setTimeout(()=>gtx({t:"move",g:g.id,f:m.f,to:m.t,pr:m.pr||""}),0)}else premoves=[]}
   view();
 }
 function saveGame(g){let a=[];try{a=JSON.parse(ls.get("vlg")||"[]")}catch(e){}if(a.some(x=>x.id==g.id))return;
@@ -238,7 +246,13 @@ function askPromo(ms,mc){const row=el("div","pk-row");
 const live=()=>G&&!G.res&&!G.an&&myCol()&&cur()==total();
 function attempt(f,t,drag){const mc=myCol();
   if(mc==S.t){const ms=L.filter(x=>x.f==f&&x.t==t);if(!ms.length)return false;if(drag)skip=f+","+t;if(ms[0].pr){askPromo(ms,mc);return true}play(ms[0]);return true}
-  if(!pmDests(vState(),f,mc).includes(t))return false;if(drag)skip=f+","+t;premoves.push({f,t});sel=-1;return true}
+  const vs=vState();if(!pmDests(vs,f,mc).includes(t))return false;if(drag)skip=f+","+t;
+  const pc=vs.b[f];if(pc&&pc.toUpperCase()=="P"&&((t>>3)==0||(t>>3)==7)){askPromoPM(f,t,mc);sel=-1;return true}
+  premoves.push({f,t});sel=-1;return true}
+function askPromoPM(f,t,mc){const row=el("div","pk-row");
+  for(const q of["Q","R","B","N"]){const b=el("button","pk");b.type="button";b.innerHTML=pieceHtml(mc=="w"?q:q.toLowerCase());
+    b.onclick=()=>{closeModal();if(!G||G.res)return;if(myCol()==S.t){const ms=L.filter(x=>x.f==f&&x.t==t&&x.pr==q);if(ms.length)return play(ms[0])}else premoves.push({f,t,pr:q});render()};row.appendChild(b)}
+  modal(el("div","status","Promote the pawn to"),row,btn("Cancel",()=>{closeModal();render()},true))}
 let noClickUntil=0;
 function click(i){
   if(Date.now()<noClickUntil)return;
@@ -309,13 +323,15 @@ function renderPanel(){
   if(G.tid)p.appendChild(el("p","hint","Tournament game — no rating change."));
   if(!mc&&!G.an)p.appendChild(el("p","hint","You are watching this game."));
   const bot=curFl?"b":"w",top=bot=="w"?"b":"w";p.appendChild(pRow(top,ds));p.appendChild(pRow(bot,ds));
-  const nv=el("div","row nav");[["⏮",()=>nav(-999)],["◀",()=>nav(-1)],["▶",()=>nav(1)],["⏭",()=>nav(999)]].forEach(([l,f])=>{const b=btn(l,f,true);b.classList.add("nb");nv.appendChild(b)});p.appendChild(nv);
+  const nv=el("div","row nav");if(G.an)nv.hidden=true;[["⏮",()=>nav(-999)],["◀",()=>nav(-1)],["▶",()=>nav(1)],["⏭",()=>nav(999)]].forEach(([l,f])=>{const b=btn(l,f,true);b.classList.add("nb");nv.appendChild(b)});p.appendChild(nv);
   const hs=G.h?G.h.split("|"):[];
   if(hs.length){const m=el("div","moves");let curEl=null;
     const mk=i=>{const s=el("span","mv"+(i+1==c?" cur":""),i<hs.length?hs[i]:"");s.onclick=()=>{vp=(G.an||i+1<t)?i+1:null;sel=-1;render()};
       if(AN&&AN.cls[i]){const b=el("span");b.innerHTML=icn(AN.cls[i]);s.appendChild(b.firstChild)}if(i+1==c)curEl=s;return s};
     for(let i=0;i<hs.length;i+=2){m.appendChild(el("span","",(i/2+1)+"."));m.appendChild(mk(i));if(i+1<hs.length)m.appendChild(mk(i+1));else m.appendChild(el("span",""))}
     p.appendChild(m);if(curEl)m.scrollTop=curEl.offsetTop-m.clientHeight/2;else m.scrollTop=m.scrollHeight}
+  document.body.classList.toggle("an",!!G.an);
+  {const an=$("#anav");an.hidden=!G.an;an.textContent="";if(G.an)[["⏮",-999],["◀",-1],["▶",1],["⏭",999]].forEach(([l,d])=>{const b=btn(l,()=>nav(d),true);b.classList.add("nb");an.appendChild(b)})}
   {const cb=$("#coachbar");cb.hidden=!G.an;if(G.an)anPanel(p,c);else cb.textContent=""}
   if(c<t&&!G.an)p.appendChild(el("p","hint","Viewing an earlier position — ▶▶ or ⏭ returns to the game."));
   const act=el("div","row");act.appendChild(btn("Flip board",()=>{flip=!flip;render()},true));
@@ -336,7 +352,7 @@ function renderPanel(){
   if(!G.local&&!G.an){const sp=el("span");const k=c2=>{const b=el("b","ck");b.dataset.ck=c2;return b};sp.append("W ",k("w")," · B ",k("b"));mi.appendChild(sp)}
   document.title=(G&&!G.res&&!G.an&&mc==S.t?"● Your move — ":"")+"VanLeO.Chess";tick();
 }
-function leave(){if(G&&!G.an&&!G.local&&!myCol())tx({t:"unwatch"});if(G&&G===LG)LG=null;G=null;gv=false;premoves=[];vp=null;AN=null;H=[];hmv="";$("#evb").hidden=true;view()}
+function leave(){document.body.classList.remove("an");if(G&&!G.an&&!G.local&&!myCol())tx({t:"unwatch"});if(G&&G===LG)LG=null;G=null;gv=false;premoves=[];vp=null;AN=null;H=[];hmv="";$("#evb").hidden=true;view()}
 function tick(){
   if(!G||!S)return;
   document.querySelectorAll("[data-ck]").forEach(e=>{const c=e.dataset.ck;let ms=G[c+"t"];if(!G.res&&S.t==c)ms-=now()-G.ts;ms=Math.max(0,ms);
@@ -346,7 +362,7 @@ setInterval(tick,100);
 /* ---------- computer opponents (local, in a Web Worker) ---------- */
 const BOTS=[null,{n:"Rookie",r:400},{n:"Casual",r:800},{n:"Club player",r:1200},{n:"Expert",r:1600},{n:"Master",r:2000}];
 let W=null,wid=0,wcb={};
-function worker(){if(!W){W=new Worker("bot.js?v=23");W.onmessage=e=>{const cb=wcb[e.data.id];if(cb)cb(e.data)}}return W}
+function worker(){if(!W){W=new Worker("bot.js?v=5");W.onmessage=e=>{const cb=wcb[e.data.id];if(cb)cb(e.data)}}return W}
 function startBot(lv,col){
   const c=col=="r"?(Math.random()<.5?"w":"b"):col,bk="bot:"+lv,bn="Bot "+BOTS[lv].n;
   const g={id:"L"+Date.now(),local:1,bot:lv,s:JSON.stringify(initState()),h:"",mv:"",w:c=="w"?me.k:bk,b:c=="w"?bk:me.k,wn:c=="w"?me.nick:bn,bn:c=="w"?bn:me.nick,wt:0,bt:0,inc:0,ts:Date.now(),res:"",last:"",mate:"",win:"",dr:"",rd:null,hm:0};
@@ -362,69 +378,202 @@ function lsrv(o){const g=LG;if(!g||g.res||G!==g)return;
   const end=gameEnd(n,LPK,g.hm,col);if(end)lend(g,end.res,end.win,end.mate);else{setGame(g);botTurn()}}
 function botTurn(){const g=LG;if(!g||g.res)return;const s0=JSON.parse(g.s);if((s0.t=="w"?g.w:g.b)!="bot:"+g.bot)return;const key=g.mv,id=++wid;
   setTimeout(()=>{if(LG!==g||g.res||g.mv!==key)return;wcb[id]=d=>{delete wcb[id];if(LG!==g||g.res||g.mv!==key||G!==g||!d.m)return;lsrv({t:"move",f:d.m.f,to:d.m.t,pr:d.m.pr,bot:1})};
-    worker().postMessage({t:"move",id,s:g.s,lv:g.bot})},450)}
+    worker().postMessage({t:"move",id,s:g.s,lv:g.bot})},200)}
 function botModal(lv){if(G&&!G.res&&myCol())return flash("Finish your current game first");
   const cs=el("select");[["r","Random colour"],["w","I play White"],["b","I play Black"]].forEach(([v,t])=>{const o=el("option","",t);o.value=v;cs.appendChild(o)});
   modal(el("div","status","Bot "+BOTS[lv].n+" (≈"+BOTS[lv].r+")"),el("p","hint","A practice game: no clock, no rating change."),cs,btn("Start game",()=>{closeModal();startBot(lv,cs.value)}),btn("Cancel",closeModal,true))}
 /* ---------- coaches ---------- */
 let coachTm=0,coachKey="",anMine="w";
 const PN={P:"pawn",N:"knight",B:"bishop",R:"rook",Q:"queen",K:"king"};
-const pick=(a,i)=>a[(i*5+3)%a.length];
+const CBAD=["inaccuracy","bad","mistake","blunder"],CGOOD=["best","excellent","good","book"];
+/* Every coach has a pool of lines for each situation; one is picked at random and the same line is not repeated while others are left. */
 const COACH={
-  r:{brilliant:["Brilliant?! You sacrificed my piece… and it worked. Okay, I forgive you.","Fine, fine, this one is brilliant. Don’t tell anyone I said that!"],
-    great:["Great move. Keep my pieces safe like that!","Not bad. That saves my money."],
-    best:["Best move. Finally, someone who protects my pieces!","That is the best move. I am almost happy."],
-    excellent:["Excellent. Cheap and effective, I like it.","Good. Nothing lost, nothing wasted."],
-    good:["Okay, that is fine. Nothing lost.","Fine. Just don’t lose anything."],
-    book:["Book move. Even I know this one.","Standard opening move. Don’t mess it up."],
-    inaccuracy:["Hmm, careful. Inaccuracies cost pieces!","That was loose. Watch my pieces, man!"],
-    bad:["That is bad, man. Really bad!","Why would you do that? My pieces are in danger!"],
-    mistake:["That was a mistake! Do you know how much those pieces cost?","A mistake?! My pieces are suffering here!"],
-    other:["Careful with my pieces, man.","Your opponent moves. Keep your eyes open!"]},
-  t:{brilliant:["WOW! That is brilliant, bro! I am so proud of you!","Brilliant move, bro! That was amazing!"],
-    great:["Great move, bro! You found the only good one!","That is great, bro! Keep it up!"],
-    best:["Best move, bro! You are playing so well!","Perfect, bro! That is the best move!"],
-    excellent:["Excellent, bro! Really nice!","Very nice move, bro! Keep going!"],
-    good:["Good move, bro! Solid and safe.","Nice one, bro! You are doing great."],
-    book:["A book move, bro. You know your theory!","Classic opening move, bro. Nice!"],
-    inaccuracy:["Small slip, bro, but no problem at all!","Not the most accurate, but you are still doing fine, bro!"],
-    bad:["That wasn’t ideal, bro, but we can fix it. Stay calm!","Tricky one. Don’t worry, you can still turn it around!"],
-    mistake:["No worries, bro! Even grandmasters make mistakes. The next move will be better!","That’s okay, bro. We learn from this. Keep fighting!"],
-    blunder:["Everything good, let’s try one more time, bro!","Everything is fine, bro! One bad move doesn’t define you. Let’s go again!","It’s okay, bro! Shake it off. You’ve got this!"],
-    other:["You’ve got this, bro!","Stay calm and keep playing, bro!"]}};
-function coachSay(R,c){
-  if(!AN)return[R?"Hold on, I am counting how many of my pieces you lost…":"Give me a second, bro. I am checking every move!","idle"];
-  if(c==0)return[R?"Welcome. I am Coach Rarenta. Every piece you lose is money out of my pocket, so watch yourself!":"Hi bro! I am Coach Taszareński. Let’s go through the game together. I believe in you!","idle"];
-  const i=c-1,k=AN.cls[i],hs=(G.h||"").split("|"),sn=hs[i]||"",mv=(G.mv||[])[i]||{},pre=H[i],mover=i%2?"b":"w",my=mover==anMine;
-  const pc=pre&&pre.b[mv.f]?pre.b[mv.f].toUpperCase():"P",cap=sn.includes("x"),cp=cap?((pre&&pre.b[mv.t])||"P").toUpperCase():"",traded=cap&&(hs[i+1]||"").includes("x");
-  const mp=PN[pc],xp=PN[cp]||"pawn",bad=["mistake","blunder"].includes(k),tb=COACH[R?"r":"t"];let a,mood="idle";
-  if(R){
-    if(my&&k=="blunder"){a=[`That was my ${mp}! What are you doing, man!!!`,`My ${mp}!!! What are you doing, man!!!`];mood="mad"}
-    else if(my&&bad){a=tb.mistake;mood="mad"}
-    else if(!my&&cap){a=[`That was my ${xp}! What are you doing, man!!!`,`He took my ${xp}! Do something!`,`My ${xp}! Gone! Unbelievable!`];mood="mad"}
-    else if(my&&cap&&traded){a=["Another trade? My pieces are not for sale!","You traded again?! Every exchange costs me!","Why trade? Keep my pieces on the board, man!"];mood="mad"}
-    else if(my&&cap){a=[`Free ${xp}! Now that is what I like to see.`,`You took a ${xp} for free. Finally some profit!`];mood="happy"}
-    else if(!my&&bad){a=["He blundered! Take his stuff, and protect mine!","Look at that, a free gift. Don’t waste it!"]}
-    else if(my){a=tb[k]||tb.other;mood=["brilliant","great","best"].includes(k)?"happy":["inaccuracy","bad"].includes(k)?"mad":"idle"}
-    else a=[`He played ${sn}. Careful with my pieces!`,...tb.other]}
-  else{
-    if(my&&bad){a=tb[k];mood="nod"}
-    else if(!my&&cap){a=[`He took your ${xp}, but it’s fine, bro! We can win it back.`,`Your ${xp} is gone, but don’t worry, bro. You’ve got this!`];mood="nod"}
-    else if(my&&cap&&traded){a=["Good trade, bro! Simplifying is smart.","Nice exchange, bro. Keep it up!"];mood="happy"}
-    else if(my&&cap){a=[`You won a ${xp}, bro! Great job!`,`A free ${xp}! Nice, bro!`];mood="happy"}
-    else if(!my&&bad){a=["He slipped, bro! This is your chance!","Your opponent made a mistake. Go and get it, bro!"]}
-    else if(my){a=tb[k]||tb.other;mood=["brilliant","great","best","excellent","good"].includes(k)?"happy":["inaccuracy","bad"].includes(k)?"nod":"idle"}
-    else a=[`Your opponent played ${sn}. You’ve got this, bro!`,...tb.other]}
-  let t=pick(a,i);
-  if(c==total()){const x=AN.acc[anMine]||0,p=x.toFixed(0)+"%";t+=R?` Accuracy: ${p}. ${x>=80?"Not bad. You kept most of my pieces.":"You wasted my pieces. Again!"}`:` Your accuracy was ${p}. ${x>=80?"Great job, bro!":"Good fight, bro! Let’s play one more!"}`}
-  return[t,mood]}
+ t:{name:"Coach Taszareński",img:"coach-taszarenski.png",wait:"Give me a second, bro. I am checking every move!",
+  mood:k=>["brilliant","great","best","excellent","good","book","capture","promo","mate","trade","castle","check"].includes(k)?"happy":["bad","mistake","blunder","lost","oTakes","oMate"].includes(k)?"nod":"idle",
+  L:{start:["Hey, bro! Let us look at your game together. No stress, only learning!","Welcome, bro! Every game makes you stronger. Ready?","Hi! I am Coach Taszareński. Let us see what we can learn today, bro!"],
+   brilliant:["Wow, what a move! Brilliant, bro, I am so proud!","That sacrifice was beautiful! You are on fire, bro!","Brilliant! I knew you could do it, bro!","Amazing! That is the kind of move people remember!"],
+   great:["Great move, bro! The only one, and you found it!","Yes! That was the only move. Nice eyes!","You spotted it! Great job, bro!","Awesome! That was tricky and you nailed it!"],
+   best:["Best move! You are playing really well, bro!","Perfect! Nobody could do better!","That is it! Exactly the right move!","Wonderful, keep going like this, bro!"],
+   excellent:["Excellent! Almost perfect, nice work!","Really good move, bro!","Great stuff, you are doing well!","Excellent choice! I like how you think!"],
+   good:["Good move! Solid and sensible.","Nice, that works well, bro.","Good job, bro, keep it steady!","That is fine, you are doing great!"],
+   book:["Book move! You know your openings, bro!","Great opening knowledge, nice!","Classic theory! That is a strong start, bro.","Right from the book, well played!"],
+   inaccuracy:["A tiny inaccuracy, but no worries, bro!","Not the most precise, but you are still doing fine!","A small slip, nothing serious. Keep going!","There was something a bit better, but it is okay, bro!"],
+   bad:["Hmm, that was not the best, bro, but we can fix it!","It happens! Let us stay calm and find a good plan.","Not ideal, but the game is not over. Believe in yourself!","Okay, a weaker move. Take a breath and keep fighting, bro!"],
+   mistake:["That was a mistake, bro, but mistakes help us learn!","It is okay! Everyone makes those. Let us keep going!","Oops! No problem, we will fix it together, bro!","A mistake, yes. But I still believe in you!"],
+   blunder:["Everything is good, let us try one more time, bro!","Blunders happen to everyone, bro. Shake it off!","No worries! Even the best players blunder. You can come back!","Hey, it is okay, bro! The next move will be better. I believe in you!"],
+   lost:["You lost a {piece}, but it is okay, bro! We will get it back!","The {piece} is gone. No stress, there is still a lot of game left!","Losing a {piece} hurts, but you can still fight, bro!","It is just a {piece}. Keep your head up!"],
+   mate:["Checkmate! You did it, bro! Fantastic game!","Mate! Amazing finish, I am so happy for you!","Checkmate! What a win, congratulations, bro!"],
+   capture:["Nice capture, you won a {captured}!","You took the {captured}! Great vision, bro!","A free {captured}! Well spotted!","Capturing the {captured}, great job!"],
+   trade:["Good trade, bro. Simplifying can be smart!","An exchange, fair and clean.","Trading pieces is sensible and safe, bro!"],
+   castle:["Castling! Your king is safe now, nice!","Good idea, safety first, bro!","Castle done! Smart and calm."],
+   promo:["A new queen! Congratulations, bro!","Promotion! All that work paid off!","Look at that, a brand-new queen!"],
+   check:["Check! Nicely done, bro!","Check! Keep the pressure on!","A check, good. Stay active!"],
+   oBrilliant:["Oh wow, that was a great move from them. Stay calm, bro!","Brilliant by them! Take a breath, you can handle it.","Impressive! But we can still fight, bro!"],
+   oGood:["That is a good move from them. Stay focused, bro!","Solid move. Let us find a good answer.","They played well. You can answer that!","Careful, that is a strong move. You have got this!"],
+   oBad:["They slipped a little. Maybe we can use it!","Look closely, there may be a chance here, bro!","That was not their best. Nice opportunity!"],
+   oBlunder:["They blundered! Your chance, bro, go for it!","Big mistake from them! Take your time and find the best reply!","A gift! Stay calm and use it well!"],
+   oTakes:["They took your {piece}. It is okay, bro, we will fight on!","Your {piece} is gone, but do not worry. Stay calm!","They captured a {piece}. Let us look for a way back!"],
+   oCheck:["Check! Stay calm, bro, you know what to do.","They gave check. No panic, find the safe move!"],
+   oMate:["That is checkmate... but you played bravely, bro! Let us try one more time!","Mate. It is okay, bro! You learn from every game!","We lost this one, but you did great. Let us go again!"],
+   endWin:["You won, bro! I am proud of you!","A win! Great game, well done!"],
+   endLoss:["Good fight, bro! Let us try one more time!","You lost, but you learned a lot. Next time will be better!"],
+   endDraw:["A draw, good fight, bro! A solid result.","Draw! You did not give up, I like that!"]}},
+ r:{name:"Coach Rarenta",img:"coach-rarenta.png",wait:"Hold on, I am counting how many of my pieces you lost...",
+  mood:k=>["lost","bad","mistake","blunder","oTakes","trade","oMate","inaccuracy"].includes(k)?"mad":["capture","brilliant","mate","oBlunder","promo"].includes(k)?"happy":"idle",
+  L:{start:["Welcome. I am Coach Rarenta. Every piece you lose is money out of my pocket, so watch yourself!","Let us see how many pieces you lost this time. Kidding! Mostly.","Every piece is money, man. Guard your wallet!"],
+   brilliant:["Wait... you sacrificed on purpose?! Okay, fine, that was genius, man!","Giving away material AND winning? Do not tell my accountant, but that is brilliant!","That hurt to watch, but wow. Brilliant, man!"],
+   great:["Only move, and you found it! Good, man!","Smart. That was the only move and you did not blink.","See? When you pay attention, you save money!"],
+   best:["Best move. No waste, no loss. I like it!","That is exactly what I would play. Perfect!","Efficient and clean. Zero waste, man!"],
+   excellent:["Excellent! Almost perfect, almost free.","Very good, man. Not a penny wasted!","Solid. I like solid. Solid does not lose pieces!"],
+   good:["Fine. It is okay. I have seen better, but okay.","Good enough. Do not waste time, man!","Okay, okay. Safe move, safe money!"],
+   book:["Book move. You know your theory, man!","Opening theory! Standard stuff. Good.","The classics never lose money. Good!"],
+   inaccuracy:["Hmm. That was a little loose, man. Careful with my pieces!","Inaccuracy. A small leak, but small leaks sink ships!","Eh. I did not like that. Pay attention!"],
+   bad:["What was that?! That is a bad move, man!","No, no, no. That cost us something!","Why would you do that? I am watching my money here!"],
+   mistake:["That is a mistake, man! A real mistake!","Come on! You are throwing away our advantage!","This hurts, man. This really hurts!"],
+   blunder:["That was my pawn! What are you doing, man!!!","What are you doing?! That is a blunder, man!!!","I cannot watch this! A BLUNDER, man!"],
+   lost:["That was my {piece}! What are you doing, man!!!","You just gave away a {piece} for free?! Do you know how expensive that is?!","My {piece}!!! MY {piece}, man!"],
+   mate:["Checkmate! And it was free, I love it!","Mate! Collect the money, man, game over!","Checkmate, man! That is how you finish a game!"],
+   capture:["You took the {captured}! Now we are talking, free money!","Nice! A free {captured}. Keep collecting!","Capturing a {captured}! Beautiful, I love it!"],
+   trade:["A trade? Every exchange costs me money, man!","Trading pieces... I do not like it, but fine.","You gave a piece and got one back. Break-even. Boring!"],
+   castle:["Castling! Put the king in the vault, man!","King is safe, money is safe. Good!","Castle early, castle often. Smart!"],
+   promo:["A new queen! Free upgrade, man!","Promotion! That is real profit!","A pawn becomes a queen! Best deal of the day!"],
+   check:["Check! Make them sweat, man!","Check! Squeeze them!","Check, check, check! I like it!"],
+   oBrilliant:["Whoa... they sacrificed something? Smart. I hate that.","That is brilliant, man. Annoying, but brilliant."],
+   oGood:["They played well. Be careful, man!","Hmm, that is a good move. Do not let them get rich!","Solid move from them. Pay attention!"],
+   oBad:["They slipped! Take advantage, man!","Free money! Their move was bad. Punish it!","They made a mistake. Go get it, man!"],
+   oBlunder:["Ha! They blundered! Take everything!","Free piece! Take it, man, take it!","They just gave you a gift. Do not give it back!"],
+   oTakes:["They took my {piece}! My {piece}, man!","Hey! That was my {piece}! Take it back!","Nooo, my {piece}! I want it back!"],
+   oCheck:["Check! Careful with my king, man!","They give check. Do not panic!"],
+   oMate:["Checkmate... they got us, man. I lost all my money.","Mate. Ouch. That one hurts the wallet.","We got mated. Let us never talk about it."],
+   endWin:["You won! Not one wasted piece... almost. Good job, man!","A win! I will let you buy me a coffee!"],
+   endLoss:["We lost?! Do you know how many pieces you gave away, man?!","Lost! This is a disaster for my wallet!"],
+   endDraw:["A draw. Not a win, not a loss. Boring, man.","Draw... I wanted money, not peace!"]}},
+ m:{name:"Coach Malinka",img:"coach-malinka.png",wait:"Hm? Oh, the analysis. Wait a bit. I am eating raspberries.",
+  mood:()=>"idle",
+  L:{start:["Oh, hi. Chess analysis, great. I brought a basket of raspberries, just in case.","So we are looking at a chess game. Sure. Let us do it quickly.","I am Coach Malinka. I like raspberries and I do not care much about chess. Let us start."],
+   brilliant:["Oh. A brilliant move. Cool. Is it lunch time yet?","Brilliant, I guess. Whatever, nice. I smell raspberries somewhere.","Wow. A sacrifice and everything. Anyway, I am thinking about raspberry jam."],
+   great:["Great move. Fine. Good for you.","The only move and you found it. Nice. I am a little hungry.","Great, yeah. Can we pick berries after this?"],
+   best:["Best move. Cool. Whatever.","That is the best move, I think. I was not really looking.","Perfect move. Good. Did you see my basket?"],
+   excellent:["Excellent. Sure.","Nice move. I am not really watching, but nice.","Excellent. That is the most chess thing I have seen today."],
+   good:["Good move. Fine. Okay.","Yeah, that works. Moving on.","Good. I guess. Let us not talk about it for too long."],
+   book:["Book move. Somebody wrote that down in a book. Weird hobby.","Opening theory. I prefer berry theory.","A standard opening move. Yes. Very standard."],
+   inaccuracy:["Slightly inaccurate. Not a big deal. Nothing is.","Meh, a small slip. I have eaten worse.","An inaccuracy. Oh no. Anyway."],
+   bad:["That was a bad move. Hmm. Whatever, it is only a game.","Not good. But the raspberries are still fresh, so we are fine.","Bad move. Sad. But really, who cares?"],
+   mistake:["A mistake. Oh well. It happens, like rain.","Mistake. Do not stress. They are just wooden pieces.","That was a mistake, but the berries are still good, so okay."],
+   blunder:["A blunder? Sure. The world is still spinning.","Wow, a blunder. Anyway, I found some nice raspberries today.","Blunder. It is fine. Nobody remembers this move... except the analysis."],
+   lost:["You lost a {piece}. Hmm. I once lost a raspberry. Life goes on.","The {piece} is gone. Honestly, I do not mind.","Lost a {piece}? Sure. Do not cry about it."],
+   mate:["Checkmate. Nice. The game is over, finally. Raspberries?","Mate! Great. Can we go now?","Checkmate. Good job. I will be outside collecting berries."],
+   capture:["You took a {captured}. Cool, I guess.","A {captured}, captured. Nice. Moving on.","A free {captured}. Good. Is it snack time?"],
+   trade:["A trade. Good. Pieces go in, pieces go out. Like berries in a basket.","An exchange. Fine. Whatever works.","You traded. The board is emptier now. Easier to look at."],
+   castle:["Castling. The king goes to his little house. Cute.","Castle. Safe king, sleepy me.","Nice castling. Very cosy."],
+   promo:["A new queen. Neat. I would rather have a new basket.","Promotion. Congratulations to the pawn, I guess.","The pawn became a queen. Good for the pawn."],
+   check:["Check. Hey, wake up, king.","Check, I think. Is that good? I assume it is.","Check. Ooh. Okay."],
+   oBrilliant:["That was brilliant by them. Fine. Not my problem.","They played a brilliant move. Okay. I still like berries more."],
+   oGood:["They played well. Good for them.","A good move from your opponent. Meh.","A solid move. I did not really look."],
+   oBad:["They made a small slip. Probably an accident, like dropping a raspberry.","Hmm, that was not great from them. Maybe you can use it. Or not.","Their move was a bit off. Whatever."],
+   oBlunder:["Oh, they blundered. Take it, I guess. Or do not. Up to you.","A free piece for you. Nice. Please do not make it complicated.","They blundered. Good. Now it is easy."],
+   oTakes:["They took your {piece}. Sad. But it is only a {piece}.","Your {piece} is gone. It happens.","Hmm, they captured a {piece}. That is sad, I think."],
+   oCheck:["They gave check. Move the king, I guess.","Check. Do something. Or do not. I will watch."],
+   oMate:["They checkmated you. That is the end. Let us go and get raspberries.","Mate. Oh well. It is not the end of the world.","You got mated. Do not worry, the berries do not mind."],
+   endWin:["So, if the game has ended, I will go and collect some raspberries.","You won. Nice! Okay, I am going to collect raspberries now.","A win, great. I will be in the berry field if you need me."],
+   endLoss:["So, if the game has ended, I will go and collect some raspberries. You lost, but they are still sweet.","You lost. Oh well. I will go and collect some raspberries."],
+   endDraw:["A draw. Nobody won. So I will go and collect some raspberries.","Draw. Fine. Raspberries?"]}},
+ p:{name:"Angry Coach from Praga",img:"coach-praga.png",wait:"What are you waiting for?! The analysis is not finished yet!",
+  mood:()=>"mad",
+  L:{start:["So, you want me to look at your game? Fine. Be ready to hear the truth!","I am the Angry Coach from Praga. Do not expect me to be nice.","Let us see how badly you played. I am already angry."],
+   brilliant:["Brilliant? Hmm. Even a broken clock is right twice a day. Do not get proud.","Fine, that was brilliant. It does not make you any less of a cretin.","Oh, a brilliant move. By accident, surely. I do not believe it."],
+   great:["Great move. Finally. It took you long enough!","The only move, and you found it. Do you want a medal? Keep playing!","Great. Do not smile. I am still angry!"],
+   best:["Best move. And I am still angry. It is not hard, just do it every time!","Obviously that was the best move. Why did it take you so long?","The best move. Do not expect a compliment from me!"],
+   excellent:["Excellent. Barely acceptable.","That is fine, but I would have crushed you anyway.","Excellent? It is just normal. Normal! Why am I the only one who understands?"],
+   good:["God, what a boring move. It is good, but boring!","Good move. I still hate it.","It is okay. Okay is not good enough for me!"],
+   book:["A book move. You memorised it, congratulations. Now think for yourself!","Theory. Even a parrot can repeat it.","Book move. Do not celebrate, you copied it."],
+   inaccuracy:["What is this inaccuracy?! Is that all you can do?","Inaccurate! You are wasting my time!","Pathetic. That was inaccurate, and you know it!"],
+   bad:["God, what a terrible move! I would have absolutely crushed you.","That is bad! Awful! Are you even looking at the board?","What was that?! A bad move! Look at the board!"],
+   mistake:["A mistake! A real, giant mistake! You are driving me crazy!","How can you make this mistake?! A child would see it!","Mistake! Do you ever think before you move?!"],
+   blunder:["You are a cretin! What a blunder!","A blunder! I cannot believe it! I want my money back!","That is the worst move I have seen all year! A blunder!","God, what a terrible move! I would have absolutely crushed you."],
+   lost:["You lost a {piece}! A {piece}! For free! You are a cretin!","Where is your {piece}?! Gone! Because of you!","You gave away a {piece}! Do you hate your own pieces?!"],
+   mate:["Checkmate. Finally. That took forever. I am still angry.","Mate! About time! Do not look so proud.","Checkmate. Acceptable. Barely."],
+   capture:["You took a {captured}. Finally, something useful. Not enough!","Good, you captured a {captured}. Why only now?!","A {captured}. Hmm. Fine. But you should have done it sooner!"],
+   trade:["A trade?! Why a trade?! Be more creative!","You traded again. Boring! I would have crushed him without trading.","Exchange, exchange, exchange... boring! Attack!"],
+   castle:["Castle? Finally. You were leaving your king naked!","Castling. Late, but fine. Do not be proud.","Castle? At last. A normal move, hooray."],
+   promo:["A queen. Congratulations. Do not waste her, you donkey!","Promotion. It only took you forever.","A new queen! Do not lose her too, please!"],
+   check:["Check! Do not stop! Keep going!","Check? Fine. Now finish him!","Check! Why not earlier?!"],
+   oBrilliant:["Brilliant? From him?! Impossible! He must have been lucky!","He played a brilliant move. I do not like him already!"],
+   oGood:["Hmm, he played well. And you let him! Pay attention!","A good move from your opponent. Why did you allow this?!","He is playing well. Do something about it!"],
+   oBad:["He made a mistake and you must punish it! Punish him!","Look, an easy chance! If you miss it, I will scream!","His move was bad. Take advantage!"],
+   oBlunder:["He blundered! Take the piece! TAKE IT!","He is an idiot, and you must exploit it!","A blunder from him! Do not give it back, you cretin!"],
+   oTakes:["He took your {piece}! And you just watched?!","Your {piece}! He took it! What are you doing?!","He captured a {piece}! Why was it undefended?!"],
+   oCheck:["Check! Do not panic, you cretin!","He checks you. Move your king. Think!"],
+   oMate:["Checkmate! You lost! I am not even surprised!","Mated! What a disaster! I am leaving!","He mated you. A disgrace. Look at the board next time!"],
+   endWin:["You won. Barely. Still, I am angry. Play better!","A win. Do not be proud. You made mistakes!"],
+   endLoss:["You lost. Obviously. I would have crushed him.","You lost! A disgrace! Again!"],
+   endDraw:["A draw. Not a win. I am angry!","A draw. Boring. You are boring me!"]}},
+ o:{name:"Coach Ostapov",img:"coach-ostapov.png",wait:"Actually, the analysis is not finished yet. Please wait a moment.",
+  mood:k=>["bad","mistake","blunder","lost","oMate"].includes(k)?"nod":"idle",
+  L:{start:["Actually, let us analyse this game properly, move by move. I will be precise.","Hello. I am Coach Ostapov. Actually, we will review every move and every mistake in detail.","Actually, the analysis is ready. Press the arrow to see the first move."],
+   brilliant:["Actually, this is a brilliant sacrifice. The material is lost, but the initiative wins it back.","Actually, {san} is brilliant. You give up material for a decisive attack. Well done.","Actually, a rare sacrifice that is objectively good. Impressive."],
+   great:["Actually, {san} is the only move that holds the position. Precisely found.","Actually, every other move loses ground. A great find.","Actually, this was the only accurate move. Well spotted."],
+   best:["Actually, {san} is the engine's first choice. Precisely played.","Actually, there is no better move here. Accurate.","Actually, that matches the best line. Very precise."],
+   excellent:["Actually, {san} is excellent, with a tiny difference from the best line.","Actually, a very strong move. The loss from the ideal is almost zero.","Actually, excellent. The evaluation barely changes."],
+   good:["Actually, {san} is a good, sensible move, though not the most accurate.","Actually, a fine move. There were slightly stronger options.","Actually, it is good. The position stays under control."],
+   book:["Actually, this is a known theoretical move: {opening}.","Actually, that is still opening theory. Standard and correct.","Actually, book. You are following established theory."],
+   inaccuracy:["Actually, this is an inaccuracy. Not fatal, but it gives the opponent a small edge.","Actually, {san} is slightly imprecise. There was a better move available.","Actually, a small inaccuracy. Let us check the best line."],
+   bad:["Actually, this is a weak move. It worsens your position noticeably.","Actually, {san} is a bad move. Consider the alternative shown on the board.","Actually, that loses a significant part of your advantage."],
+   mistake:["Actually, this is a mistake. The evaluation changes significantly.","Actually, {san} is a serious mistake. Let us understand why.","Actually, this move hands the initiative to your opponent."],
+   blunder:["Everything is fine, keep going :) I sometimes make BLUNDERS too.","Actually, this is a blunder. But everything is fine, keep going :) I sometimes make BLUNDERS too.","Actually, a blunder. It happens to everyone. Let us look at the correct line together."],
+   lost:["Actually, you lost a {piece}. That is a material deficit that must be compensated.","Actually, the {piece} was left without protection. Check your pieces before each move.","Actually, losing a {piece} changes the balance. Be careful."],
+   mate:["Actually, this is checkmate. Congratulations, a clean finish.","Actually, {san} ends the game. Precisely done.","Actually, checkmate. A well-calculated finish."],
+   capture:["Actually, capturing the {captured} wins material precisely.","Actually, {san} takes a {captured}. A correct capture.","Actually, the {captured} was loose, and you took it. Precise."],
+   trade:["Actually, the exchange is reasonable here. It simplifies the position.","Actually, {san} trades pieces. Equal material, but the structure changes.","Actually, a correct exchange. It reduces the opponent's activity."],
+   castle:["Actually, castling is logical here. The king is safer and the rook enters the game.","Actually, correct. The king should be tucked away early.","Actually, castling at this moment is the standard decision."],
+   promo:["Actually, promotion to a queen decides the game in most positions.","Actually, a new queen. The material advantage is now clear.","Actually, correct promotion. The extra queen is decisive."],
+   check:["Actually, the check forces the reply. A useful tempo.","Actually, {san} gives check and limits the opponent's options.","Actually, a check gains time. Precise."],
+   oBrilliant:["Actually, the opponent's move is brilliant. Remain calm and look for the refutation.","Actually, that sacrifice is objectively strong. Be careful."],
+   oGood:["Actually, the opponent played accurately. Let us see how to respond.","Actually, a strong move from your opponent. Pay attention to the threats.","Actually, a normal, good move. Nothing to exploit yet."],
+   oBad:["Actually, the opponent's move is inaccurate. There is a chance to improve your position.","Actually, a weak move from the opponent. Look for a tactic.","Actually, they weakened their position slightly. Take note."],
+   oBlunder:["Actually, the opponent blundered. This is your chance. Calculate carefully.","Actually, that is a serious mistake by the opponent. Look for the strongest punishment.","Actually, a big error from them. Find the best reply, not just a good one."],
+   oTakes:["Actually, the opponent captured your {piece}. Let us check whether you can recapture.","Actually, your {piece} was taken. The material balance has changed.","Actually, a capture on your {piece}. Consider the recapture."],
+   oCheck:["Actually, you are in check. You must respond to the threat first.","Actually, a check. Block, capture or move the king."],
+   oMate:["Everything is fine, keep going :) I sometimes make BLUNDERS too.","Actually, this is checkmate. Let us study how it could be avoided.","Actually, mate. Let us review how it happened."],
+   endWin:["Actually, you won. Accuracy matters, so let us look at your errors anyway.","Actually, a deserved win. There is still room for improvement."],
+   endLoss:["Actually, you lost. But every game contains lessons. Check the mistakes marked on the board.","Actually, the loss came from the errors we saw. Fix them and it will not happen again."],
+   endDraw:["Actually, a draw. A fair result given the moves played.","Actually, drawn. Review the missed chances."]}}};
+const COACH_IDS=["t","r","m","p","o"];
+const curCoach=()=>{const id=(me&&me.coach)||ls.get("coach")||"t";return COACH[id]?id:"t"};
+function mulberry(a){return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const strHash=s=>{let h=2166136261;for(const c of s)h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+/* what happened on move i (0-based) */
+function mctx(i){const m=HM[i],pre=H[i],nxt=HM[i+1],hs=(G.h||"").split("|"),sn=hs[i]||"",col=i%2?"b":"w";
+  const cap=pre.b[m.t]?pre.b[m.t].toUpperCase():(m.ep?"P":"");
+  const lost=nxt&&H[i+1].b[nxt.t]?H[i+1].b[nxt.t].toUpperCase():"";
+  return{san:sn,k:AN.cls[i],mine:col==anMine,cap,lost:lost=="K"?"":lost,traded:!!(cap&&nxt&&nxt.t==m.t&&H[i+1].b[nxt.t]),
+    check:/\+/.test(sn),mate:/#/.test(sn),castle:sn.startsWith("O-O"),promo:sn.includes("="),opening:AN.bk[i]&&AN.bk[i]!="~"?AN.bk[i]:"a known opening"}}
+function coachSay(id,c){
+  const P=COACH[id];if(!AN)return[P.wait,"idle"];
+  const key=id+":"+c;AN.say=AN.say||{};AN.used=AN.used||{};if(AN.say[key])return AN.say[key];
+  const rnd=mulberry(strHash(G.id+key)),used=AN.used[id]||(AN.used[id]=new Set());
+  const pick=k=>{const pool=P.L[k]||P.L.start,fresh=pool.filter(x=>!used.has(x)),p=fresh.length?fresh:pool,t=p[Math.floor(rnd()*p.length)];used.add(t);return t};
+  let text,k="start";
+  if(c==0)text=pick("start");
+  else{const x=mctx(c-1);
+    if(x.mine){const bad=CBAD.includes(x.k);
+      if(x.mate)k="mate";else if(bad&&x.lost&&x.k!="inaccuracy")k="lost";else if(bad||x.k=="brilliant"||x.k=="great")k=x.k;
+      else{const o=[];if(x.cap)o.push(x.traded?"trade":"capture");if(x.castle)o.push("castle");if(x.promo)o.push("promo");if(x.check)o.push("check");k=o.length&&rnd()<.6?o[Math.floor(rnd()*o.length)]:x.k}}
+    else{if(x.mate)k="oMate";else if(x.cap&&!["mistake","blunder"].includes(x.k))k="oTakes";else if(x.check&&!["mistake","blunder"].includes(x.k))k="oCheck";
+      else k=x.k=="brilliant"?"oBrilliant":x.k=="inaccuracy"||x.k=="bad"?"oBad":x.k=="mistake"||x.k=="blunder"?"oBlunder":"oGood"}
+    text=pick(k).replace(/\{san\}/g,x.san).replace(/\{piece\}/g,PN[k=="oTakes"?x.cap:x.lost]||"piece").replace(/\{captured\}/g,PN[x.cap]||"piece").replace(/\{opening\}/g,x.opening)}
+  if(c==total()&&G.res){const o=!G.win?"endDraw":G.win==anMine?"endWin":"endLoss",acc=(AN.acc[anMine]||0).toFixed(0);text+=" "+pick(o)+" (Accuracy: "+acc+"%)"}
+  return AN.say[key]=[text,c==0?"idle":P.mood(k)]}
 function coachCard(c){
-  const id=(me&&me.coach)||ls.get("coach")||"t",R=id=="r",d=el("div","coachcard"),sw=el("div","cswitch");
-  [["t","Coach Taszareński"],["r","Coach Rarenta"]].forEach(([k,n])=>sw.appendChild(btn(n,()=>{tx({t:"coach",c:k});if(me)me.coach=k;ls.set("coach",k);render()},k!=id)));
-  const im=el("img","cimg"),side=el("div","cside"),bub=el("div","bubble");im.src=R?"coach-rarenta.png":"coach-taszarenski.png";im.alt=R?"Coach Rarenta":"Coach Taszareński";im.draggable=false;
-  let[full,mood]=coachSay(R,c);const key=id+(AN?c:"w"),same=key==coachKey;coachKey=key;clearInterval(coachTm);
-  if(same){mood="idle";bub.textContent=full}else{let n=0;coachTm=setInterval(()=>{n+=2;bub.textContent=full.slice(0,n);if(n>=full.length)clearInterval(coachTm)},16)}
-  im.classList.add(mood);side.append(bub,sw);d.append(im,side);return d}
+  const id=curCoach(),P=COACH[id],d=el("div","coachcard"),sw=el("div","cswitch");
+  COACH_IDS.forEach(k=>{const b=el("img","cthumb"+(k==id?" on":""));b.src=COACH[k].img;b.alt=COACH[k].name;b.title=COACH[k].name;b.draggable=false;
+    b.onclick=()=>{if(k==id)return;tx({t:"coach",c:k});if(me)me.coach=k;ls.set("coach",k);coachKey="";render()};sw.appendChild(b)});
+  const im=el("img","cimg"),side=el("div","cside"),bub=el("div","bubble"),nm=el("div","cname",P.name);
+  im.src=P.img;im.alt=P.name;im.draggable=false;
+  let[full,mood]=coachSay(id,c);const key=id+(AN?c:"w"),same=key==coachKey;coachKey=key;clearInterval(coachTm);
+  if(same){mood="idle";bub.textContent=full}else{let n=0;coachTm=setInterval(()=>{n+=3;bub.textContent=full.slice(0,n);if(n>=full.length)clearInterval(coachTm)},16)}
+  im.classList.add(mood);side.append(nm,bub);d.append(im,side);
+  const wrap=el("div","coachwrap");wrap.append(d,sw);return wrap}
 function drawCoachBar(c){const cb=$("#coachbar");cb.textContent="";cb.appendChild(coachCard(c))}
 /* ---------- game analysis ---------- */
 let anId=0,anProg=0;
@@ -432,7 +581,7 @@ function openAnalysis(r){const rp=replay(r.mv),g={id:"AN"+Date.now(),an:1,local:
   setGame(g);vp=0;flip=!!r.flip;anMine=r.flip?"b":"w";if(rp.M.length)startAn();render()}
 function startAn(){const id=++wid;anId=id;AN=null;anProg=0;
   wcb[id]=d=>{if(!G||!G.an||anId!=id)return;if(d.t=="p"){anProg=d.i;renderPanel()}else if(d.t=="done"){delete wcb[id];finishAn(d);render()}};
-  worker().postMessage({t:"an",id,mv:G.mv.split("|"),depth:4})}
+  worker().postMessage({t:"an",id,mv:G.mv.split("|"),depth:6,ms:320})}
 const wp=c=>50+50*(2/(1+Math.exp(-.00368208*c))-1);
 /* biggest material that the side to move in n can win by a capture that really costs col (any piece of col left en prise) */
 function hang(n,col){const w=col=="w",av=x=>PV[x.toUpperCase()]||100;let best=0;

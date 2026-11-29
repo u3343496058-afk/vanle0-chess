@@ -5,7 +5,7 @@ let D={users:{}};try{D=JSON.parse(fs.readFileSync(DB,"utf8"))}catch(e){}
 for(const u of Object.values(D.users))if(typeof u.r!="number")u.r=1200;
 const save=()=>{try{fs.writeFileSync(DB,JSON.stringify(D))}catch(e){console.error(e)}};
 const MIME={".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".webmanifest":"application/manifest+json",".txt":"text/plain"};
-const PUB=new Set(["index.html","engine.js","app.js","favicon.ico","favicon-32.png","icon-maskable-512.png","icon-192.png","icon-512.png","apple-touch-icon.png","manifest.webmanifest","robots.txt","bot.js","coach-rarenta.png","coach-taszarenski.png"]);
+const PUB=new Set(["index.html","engine.js","app.js","favicon.ico","favicon-32.png","icon-maskable-512.png","icon-192.png","icon-512.png","apple-touch-icon.png","manifest.webmanifest","robots.txt","bot.js","coach-rarenta.png","coach-taszarenski.png","coach-malinka.png","coach-praga.png","coach-ostapov.png"]);
 const srv=http.createServer((q,r)=>{let n="index.html";try{n=decodeURIComponent(q.url.split("?")[0]).slice(1)||n}catch(e){}
   if(!PUB.has(n)){r.writeHead(404);return r.end("Not found")}
   r.writeHead(200,{"Content-Type":MIME[path.extname(n)]||"application/octet-stream","Cache-Control":"no-cache"});fs.createReadStream(path.join(__dirname,n)).pipe(r)});
@@ -40,31 +40,24 @@ function arm(g){clearTimeout(TM.get(g.id));const col=JSON.parse(g.s).t;
 function start(c){const cw=c.color=="r"?(Math.random()<.5?"w":"b"):c.color,wk=cw=="w"?c.from:c.to,bk=cw=="w"?c.to:c.from;
   const mt=c.mine*60000,tt=c.theirs*60000;
   const g={id:crypto.randomBytes(5).toString("hex"),s:JSON.stringify(E.initState()),h:"",w:wk,b:bk,wn:D.users[wk].nick,bn:D.users[bk].nick,wt:wk==c.from?mt:tt,bt:bk==c.from?mt:tt,inc:c.inc*1000,ts:Date.now(),res:"",last:"",mate:"",win:"",dr:"",rd:null,mv:"",hm:0};
-  if(c.tid)g.tid=c.tid;PK.set(g.id,{[E.posKey(E.initState())]:1});
+  if(c.tid){g.tid=c.tid;const t=TS.get(c.tid);if(t){const key=pk(wk,bk);t.pc[key]=(t.pc[key]||0)+1;t.last[key]=wk;pushTour(t)}}PK.set(g.id,{[E.posKey(E.initState())]:1});
   games.set(g.id,g);[wk,bk].forEach(k=>(clients.get(k)||[]).forEach(unwatch));arm(g);pushGame(g);online()}
-/* ---------- tournaments (round-robin, 1 / 0.5 / 0 points, no rating change) ---------- */
+/* ---------- tournaments: players challenge each other inside the tournament; games are unrated and give points ---------- */
+const MAXG=2; /* games per pair: one with each colour */
 const tourOf=k=>[...TS.values()].find(t=>t.p.includes(k)&&!t.gone.has(k));
-function snap(t){const table=t.p.map(k=>({k,nick:D.users[k].nick,photo:D.users[k].photo||"",...t.pts[k]}));
+const pk=(a,b)=>a<b?a+"|"+b:b+"|"+a;
+function snap(t){const table=t.p.filter(k=>!t.gone.has(k)).map(k=>({k,nick:D.users[k].nick,photo:D.users[k].photo||"",...t.pts[k]}));
   table.sort((a,b)=>b.p-a.p||b.w-a.w||a.nick.localeCompare(b.nick));
-  return{id:t.id,name:t.name,host:t.host,st:t.st,mins:t.mins,inc:t.inc,rnd:t.rnd,total:t.rounds.length,table,
-    cur:t.cur.map(x=>({wn:D.users[x.w].nick,bn:D.users[x.b].nick,r:x.r,gid:x.gid||""}))}}
+  return{id:t.id,name:t.name,host:t.host,st:t.st,mins:t.mins,inc:t.inc,maxg:MAXG,table,pc:t.pc}}
 function pushTour(t){t.p.forEach(k=>!t.gone.has(k)&&to(k,{t:"tour",tour:snap(t)}))}
-function pairings(p){const a=p.slice().sort(()=>Math.random()-.5);if(a.length%2)a.push(null);const n=a.length,out=[];
-  for(let r=0;r<n-1;r++){const ps=[];for(let i=0;i<n/2;i++){const x=a[i],y=a[n-1-i];if(x&&y)ps.push((i+r)%2?{w:y,b:x}:{w:x,b:y})}out.push(ps);a.splice(1,0,a.pop())}return out}
-function nextRound(t){if(t.rnd>=t.rounds.length){t.st="done";t.cur=[];return pushTour(t)}
-  t.cur=t.rounds[t.rnd++].map(x=>({...x,r:"",since:Date.now()}));pushTour(t);tourTick()}
-function tourScore(t,x,win){x.r=win=="w"?"1-0":win=="b"?"0-1":win=="x"?"0-0":"½-½";
-  const P=t.pts,add=(k,p,f)=>{P[k].p+=p;P[k].g++;P[k][f]++};
-  if(win=="w"){add(x.w,1,"w");add(x.b,0,"l")}else if(win=="b"){add(x.b,1,"w");add(x.w,0,"l")}
-  else if(win=="x"){add(x.w,0,"l");add(x.b,0,"l")}else{add(x.w,.5,"d");add(x.b,.5,"d")}
-  if(t.cur.every(y=>y.r))nextRound(t);else pushTour(t)}
-function tourResult(g,win){const t=TS.get(g.tid);if(!t)return;const x=t.cur.find(y=>y.gid==g.id);if(x&&!x.r)tourScore(t,x,win)}
-function tourTick(){for(const t of TS.values()){if(t.st!="run")continue;
-  for(const x of t.cur){if(x.r||x.gid)continue;
-    const ok=k=>clients.has(k)&&!gameOf(k)&&!t.gone.has(k);
-    if(ok(x.w)&&ok(x.b)){start({from:x.w,to:x.b,color:"w",mine:t.mins,theirs:t.mins,inc:t.inc,tid:t.id});const g=gameOf(x.w);x.gid=g.id;pushTour(t)}
-    else if(Date.now()-x.since>120000){const a=ok(x.w),b=ok(x.b);tourScore(t,x,a&&!b?"w":b&&!a?"b":"x");break}}}}
-setInterval(tourTick,3000);
+const addPts=(t,k,p,f)=>{const x=t.pts[k];if(!x)return;x.p+=p;x.g++;x[f]++};
+function tourResult(g,win){const t=TS.get(g.tid);if(!t)return;
+  if(win=="w"){addPts(t,g.w,1,"w");addPts(t,g.b,0,"l")}else if(win=="b"){addPts(t,g.b,1,"w");addPts(t,g.w,0,"l")}else{addPts(t,g.w,.5,"d");addPts(t,g.b,.5,"d")}
+  const act=t.p.filter(k=>!t.gone.has(k));
+  const all=act.every((a,i)=>act.slice(i+1).every(b=>(t.pc[pk(a,b)]||0)>=MAXG));
+  if(t.st=="run"&&all&&![...games.values()].some(x=>x.tid==t.id&&!x.res))t.st="done";
+  pushTour(t)}
+
 function login(ws,u,token,rec){if(!rec&&!u.rh){rec=newRec(u);save()}ws.k=u.k;if(!clients.has(u.k))clients.set(u.k,new Set());clients.get(u.k).add(ws);
   send(ws,{t:"auth",token,me:pub(u),rec});sendTop(ws);{const t=tourOf(u.k);if(t)send(ws,{t:"tour",tour:snap(t)})}const g=gameOf(u.k);if(g)send(ws,{t:"game",g,now:Date.now()});online()}
 const err=(ws,m)=>send(ws,{t:"err",m});
@@ -88,7 +81,7 @@ function handle(ws,m){
   if(!ws.k)return;const u=D.users[ws.k];
   switch(m.t){
     case"logout":u.tok=u.tok.filter(t=>t!=m.token);save();unwatch(ws);clients.get(ws.k)&&clients.get(ws.k).delete(ws);ws.k=null;online();break;
-    case"coach":if(m.c=="r"||m.c=="t"){u.coach=m.c;save();to(ws.k,{t:"coach",c:u.coach})}break;
+    case"coach":if(["t","r","m","p","o"].includes(m.c)){u.coach=m.c;save();to(ws.k,{t:"coach",c:u.coach})}break;
     case"photo":u.photo=okPhoto(m.photo);save();online();break;
     case"chal":{const t=D.users[m.to];if(!t||t.k==u.k||!clients.has(t.k))return err(ws,"Player is offline");
       if(gameOf(u.k)||gameOf(t.k))return err(ws,"Someone is already in a game");
@@ -117,7 +110,7 @@ function handle(ws,m){
     case"unwatch":unwatch(ws);break;
     case"tcreate":{if(tourOf(u.k))return err(ws,"You are already in a tournament");
       const t={id:crypto.randomBytes(3).toString("hex").toUpperCase(),name:String(m.name||"").trim().slice(0,30)||u.nick+"’s tournament",host:u.k,st:"lobby",p:[u.k],gone:new Set(),inv:new Set(),
-        mins:cl(m.mins,.5,180),inc:Math.round(cl(m.inc||0,0,60)),rnd:0,rounds:[],cur:[],pts:{[u.k]:{p:0,g:0,w:0,d:0,l:0}}};
+        mins:cl(m.mins,.5,180),inc:Math.round(cl(m.inc||0,0,60)),pc:{},last:{},pts:{[u.k]:{p:0,g:0,w:0,d:0,l:0}}};
       TS.set(t.id,t);pushTour(t);break}
     case"tinvite":{const t=tourOf(u.k),o=D.users[m.to];if(!t||t.host!=u.k||t.st!="lobby"||!o||!clients.has(o.k)||tourOf(o.k))return err(ws,"Cannot invite this player");
       t.inv.add(o.k);to(o.k,{t:"tinv",id:t.id,nick:u.nick,name:t.name});break}
@@ -125,7 +118,17 @@ function handle(ws,m){
       if(tourOf(u.k))return err(ws,"You are already in a tournament");if(t.p.length>=16)return err(ws,"The tournament is full");
       t.p.push(u.k);t.pts[u.k]={p:0,g:0,w:0,d:0,l:0};pushTour(t);break}
     case"tstart":{const t=tourOf(u.k);if(!t||t.host!=u.k||t.st!="lobby")break;if(t.p.length<2)return err(ws,"Need at least 2 players");
-      t.st="run";t.rounds=pairings(t.p);nextRound(t);break}
+      t.st="run";pushTour(t);break}
+    case"tfinish":{const t=tourOf(u.k);if(!t||t.host!=u.k||t.st!="run")break;t.st="done";pushTour(t);break}
+    case"tchal":{const t=tourOf(u.k),o=D.users[m.to];if(!t||t.st!="run")return err(ws,"The tournament is not running");
+      if(!o||o.k==u.k||!t.p.includes(o.k)||t.gone.has(o.k))return err(ws,"Pick another tournament player");
+      if(!clients.has(o.k))return err(ws,o.nick+" is offline");if(gameOf(u.k)||gameOf(o.k))return err(ws,"Someone is already in a game");
+      const key=pk(u.k,o.k);if((t.pc[key]||0)>=MAXG)return err(ws,"You have already played each other "+MAXG+" times");
+      if([...chals.values()].some(c=>c.tid==t.id&&[c.from,c.to].some(x=>x==u.k||x==o.k)))return err(ws,"A tournament challenge is already pending");
+      const prev=t.last[key],c={id:crypto.randomBytes(4).toString("hex"),from:u.k,to:o.k,mine:t.mins,theirs:t.mins,inc:t.inc,color:prev?(prev==u.k?"b":"w"):"r",tid:t.id};
+      chals.set(c.id,c);to(o.k,{t:"chal",c:{id:c.id,nick:u.nick,mine:c.mine,theirs:c.theirs,inc:c.inc,color:c.color,tg:t.name}});
+      setTimeout(()=>{if(chals.delete(c.id)){to(o.k,{t:"chalend",id:c.id});to(u.k,{t:"chalend",id:c.id,msg:o.nick+" did not answer the challenge"})}},60000);break}
+    case"resync":{const g=gameOf(u.k);if(g)send(ws,{t:"game",g,now:Date.now()});break}
     case"tleave":{const t=tourOf(u.k);if(!t)break;
       if(t.st=="lobby"){if(t.host==u.k){t.p.forEach(k=>to(k,{t:"tour",tour:null}));TS.delete(t.id)}else{t.p=t.p.filter(k=>k!=u.k);delete t.pts[u.k];send(ws,{t:"tour",tour:null});pushTour(t)}}
       else{t.gone.add(u.k);send(ws,{t:"tour",tour:null});if(t.p.every(k=>t.gone.has(k)))TS.delete(t.id);else pushTour(t)}break}
