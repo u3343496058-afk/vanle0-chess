@@ -47,3 +47,7 @@ Files: coach-*.png must be uploaded with the other files.
 Computer: analysis layout rebuilt (large board, coach + accuracy + graph + notation all visible in the side panel, no page scroll). Phone layout unchanged.
 
 Analysis on a computer: first a review page (result, accuracy, graph, notation) with "Start analysis"; then the big board with the coach. In analysis you can play a different move on the board: the coach compares it with the game move. It is one-off and is not saved.
+
+--- 2.5.1-xmas ---
+Decor only: Santa hat + snow on the logo pawn, Santa hats on the five coaches and on computer-player avatars, falling snow behind the page,
+a garland at the top, snow caps on panels, a toggle "Snow: on/off" at the bottom of the page. All inline in index.html; no game logic changed.

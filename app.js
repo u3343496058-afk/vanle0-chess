@@ -8,7 +8,7 @@ let ws=null,me=null,online=[],G=null,S=null,L=[],sel=-1,flip=false,arrows=[],las
 const tx=o=>{if(ws&&ws.readyState==1)ws.send(JSON.stringify(o))};
 const now=()=>Date.now()+off;
 const myCol=()=>!G||!me?null:G.w==me.k?"w":G.b==me.k?"b":null;
-function avatar(u,sz){const a=u.photo?el("img","av"):el("span","av",(u.nick||"?")[0].toUpperCase());if(u.photo){a.src=u.photo;a.alt=""}a.style.width=a.style.height=(sz||40)+"px";return a}
+function avatar(u,sz){const a=u.photo?el("img","av"):el("span","av",(u.nick||"?")[0].toUpperCase());if(!u.photo&&(u.bot||u.nick==="♞"||/^Bot /.test(u.nick||"")))a.classList.add("xbot");if(u.photo){a.src=u.photo;a.alt=""}a.style.width=a.style.height=(sz||40)+"px";return a}
 function flash(m){const f=$("#flash");f.textContent=m;f.hidden=false;clearTimeout(flash.t);flash.t=setTimeout(()=>f.hidden=true,3500)}
 function modal(...n){const m=$("#modal");m.textContent="";const c=el("div","card");n.forEach(x=>c.appendChild(x));m.appendChild(c);m.hidden=false}
 function closeModal(){$("#modal").hidden=true}
