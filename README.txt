@@ -49,5 +49,5 @@ Computer: analysis layout rebuilt (large board, coach + accuracy + graph + notat
 Analysis on a computer: first a review page (result, accuracy, graph, notation) with "Start analysis"; then the big board with the coach. In analysis you can play a different move on the board: the coach compares it with the game move. It is one-off and is not saved.
 
 --- 2.5.1-xmas ---
-Decor only: Santa hats (logo pawn, five coaches, computer-player avatars), a snow drift + garland at the very top, falling snow behind the page,
+Decor only: Santa hat on the logo pawn and on computer-player avatars; a different festive look for each coach (Nordic knit scarf, velvet bow tie, decorated raspberry basket, fairy lights, pine garland); a snow drift + garland at the very top, falling snow behind the page,
 fir sprigs in the lobby corners on wide screens, a quiet footer greeting and a "Snow: on/off" switch. All inline in index.html; no game logic changed.
